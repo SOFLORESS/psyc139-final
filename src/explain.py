@@ -204,12 +204,10 @@ def validate(raw: object, job: JobProfile, match: Match) -> Explanation:
     return explanation
 
 
-def explain_match(
-    student: StudentProfile, job: JobProfile, match: Match, client=None
-) -> Explanation:
-    """Ask Claude to explain one match. Raises ExplanationError if Claude
-    fails, refuses or replies with something unusable. client is an
-    anthropic.Anthropic (made from the environment when None)."""
+def ask_json(client, system: str, payload: dict, schema: dict, task: str) -> object:
+    """One structured-output Claude call; returns the parsed JSON reply.
+    Raises ExplanationError if Claude fails, refuses or replies with
+    something that is not JSON. task names the job in error messages."""
     import anthropic
 
     if client is None:
@@ -220,20 +218,12 @@ def explain_match(
             max_tokens=MAX_TOKENS,
             betas=[FALLBACK_BETA],
             fallbacks="default",
-            system=SYSTEM,
+            system=system,
             output_config={
                 "effort": EFFORT,
-                "format": {
-                    "type": "json_schema",
-                    "schema": output_schema(scored_terms(match)),
-                },
+                "format": {"type": "json_schema", "schema": schema},
             },
-            messages=[
-                {
-                    "role": "user",
-                    "content": json.dumps(match_data(student, job, match)),
-                }
-            ],
+            messages=[{"role": "user", "content": json.dumps(payload)}],
         )
     except anthropic.APIStatusError as error:
         raise ExplanationError(
@@ -243,14 +233,29 @@ def explain_match(
         raise ExplanationError("Could not reach Claude.") from error
 
     if response.stop_reason == "refusal":
-        raise ExplanationError("Claude declined to explain this match.")
+        raise ExplanationError(f"Claude declined to {task}.")
     if response.stop_reason == "max_tokens":
         raise ExplanationError("Claude's reply was cut off.")
     reply = next((b.text for b in response.content if b.type == "text"), None)
     if reply is None:
         raise ExplanationError("Claude's reply had no text.")
     try:
-        raw = json.loads(reply)
+        return json.loads(reply)
     except json.JSONDecodeError as error:
         raise ExplanationError("Claude's reply was not valid JSON.") from error
+
+
+def explain_match(
+    student: StudentProfile, job: JobProfile, match: Match, client=None
+) -> Explanation:
+    """Ask Claude to explain one match. Raises ExplanationError if Claude
+    fails, refuses or replies with something unusable. client is an
+    anthropic.Anthropic (made from the environment when None)."""
+    raw = ask_json(
+        client,
+        SYSTEM,
+        match_data(student, job, match),
+        output_schema(scored_terms(match)),
+        "explain this match",
+    )
     return validate(raw, job, match)

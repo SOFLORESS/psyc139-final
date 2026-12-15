@@ -37,3 +37,10 @@ export const getMatches = (profile, topN = 20) =>
   request("/api/matches", { profile, top_n: topN });
 export const explainMatch = (profile, socCode) =>
   request("/api/explanations", { profile, soc_code: socCode });
+export const draftOutreach = (profile, socCode, school, explanation) =>
+  request("/api/outreach", {
+    profile,
+    soc_code: socCode,
+    school: school || null,
+    explanation: explanation ?? null,
+  });

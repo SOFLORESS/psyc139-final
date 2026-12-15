@@ -157,6 +157,45 @@ this job. Claude sees only the scores, never the student's written answers.
 Unknown SOC code or filtered-out job: 404. Claude not configured: 503.
 Unusable reply: 502.
 
+## POST /api/outreach
+
+Drafts a short coffee-chat message the student can send to someone who
+works in a matched job. The student edits and sends it themselves.
+
+Request:
+
+```json
+{
+  "profile": "StudentProfile",
+  "soc_code": "21-1021.00",
+  "school": "Harvey Mudd College",
+  "explanation": "an Explanation from /api/explanations for the same job"
+}
+```
+
+`school` (up to 100 characters) and `explanation` are optional. An
+explanation for a different SOC code: 422.
+
+Response `200`:
+
+```json
+{
+  "soc_code": "21-1021.00",
+  "title": "Child, Family, and School Social Workers",
+  "message": "Hi [Name], ..."
+}
+```
+
+`message` is plain text, at most 1500 characters. Anything Claude does not
+know (names, personal details) is a `[bracketed placeholder]`. Claude sees
+the same scores as for explanations, plus the school and explanation if
+given; never the student's written answers. Errors are the same as for
+`/api/explanations`.
+
+Finding people is not an API call: the app links to LinkedIn's own people
+search for the job title (and the school, if given). VICE never looks up,
+stores or sends anyone's data.
+
 ## GET /
 
 The built React app (`frontend/dist`), when it exists.

@@ -1,11 +1,24 @@
 import { useEffect, useState } from "react";
-import { explainMatch, getMatches } from "../api.js";
+import { draftOutreach, explainMatch, getMatches } from "../api.js";
 import { TERM_LABELS, dollars, percent } from "../labels.js";
 
 // Ranked matches. Each one can be explained by Claude on request.
+const SCHOOL = "vice-school";
+
+// LinkedIn's own people search. VICE only builds the link; the student
+// browses LinkedIn themselves, and no one's data passes through VICE.
+function linkedInSearch(title, school) {
+  const role = title.split(",")[0];
+  const keywords = [role, school.trim()].filter(Boolean).join(" ");
+  return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(keywords)}`;
+}
+
 export default function Results({ profile, warnings, onBack }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [school, setSchool] = useState(() => localStorage.getItem(SCHOOL) ?? "");
+
+  useEffect(() => localStorage.setItem(SCHOOL, school), [school]);
 
   useEffect(() => {
     let current = true;
@@ -49,9 +62,27 @@ export default function Results({ profile, warnings, onBack }) {
             {result.filtered_out > 0 &&
               ` ${result.filtered_out} were left out by your deal-breakers or minimum salary.`}
           </p>
+          <div className="school">
+            <label htmlFor="school">
+              Your school (optional, to find alumni to talk with)
+            </label>
+            <input
+              id="school"
+              type="text"
+              maxLength={100}
+              placeholder="e.g. Harvey Mudd College"
+              value={school}
+              onChange={(e) => setSchool(e.target.value)}
+            />
+          </div>
           <ol className="matches">
             {result.matches.map((m) => (
-              <MatchCard key={m.soc_code} match={m} profile={profile} />
+              <MatchCard
+                key={m.soc_code}
+                match={m}
+                profile={profile}
+                school={school}
+              />
             ))}
           </ol>
         </>
@@ -60,7 +91,7 @@ export default function Results({ profile, warnings, onBack }) {
   );
 }
 
-function MatchCard({ match, profile }) {
+function MatchCard({ match, profile, school }) {
   const [explanation, setExplanation] = useState(null);
   const [state, setState] = useState("idle"); // idle | loading | error
   const [error, setError] = useState(null);
@@ -152,6 +183,79 @@ function MatchCard({ match, profile }) {
         </button>
       )}
       {error && <p className="error">{error}</p>}
+      <Connect match={match} profile={profile} school={school} explanation={explanation} />
     </li>
+  );
+}
+
+function Connect({ match, profile, school, explanation }) {
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [copied, setCopied] = useState(false);
+
+  async function write() {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await draftOutreach(
+        profile,
+        match.soc_code,
+        school.trim(),
+        explanation,
+      );
+      setDraft(result.message);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(draft);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Could not copy. Select the text and copy it yourself.");
+    }
+  }
+
+  return (
+    <div className="connect">
+      <h4>Talk to someone in this job</h4>
+      <div className="add">
+        <a
+          className="button"
+          href={linkedInSearch(match.title, school)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Find people on LinkedIn
+        </a>
+        <button onClick={write} disabled={busy}>
+          {busy ? "Writing..." : draft ? "Write a new draft" : "Draft a coffee-chat message"}
+        </button>
+      </div>
+      {draft != null && (
+        <>
+          <textarea
+            aria-label="Coffee-chat message"
+            rows={8}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <div className="add">
+            <button onClick={copy}>{copied ? "Copied" : "Copy message"}</button>
+            <span className="hint">
+              Drafted by AI (Claude). Fill in the [brackets] and make it yours
+              before you send it.
+            </span>
+          </div>
+        </>
+      )}
+      {error && <p className="error">{error}</p>}
+    </div>
   );
 }

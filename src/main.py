@@ -35,6 +35,7 @@ from src.assessment.questions import (
 )
 from src.explain import Explanation, ExplanationError, explain_match
 from src.matching import Match, load_jobs, rank
+from src.outreach import MAX_SCHOOL, Outreach, draft_outreach
 from src.schema.profile import JobProfile, Skill, WorkContext
 from src.schema.student import StudentProfile
 
@@ -166,6 +167,11 @@ class ExplainRequest(BaseModel):
     soc_code: str
 
 
+class OutreachRequest(ExplainRequest):
+    school: str | None = Field(default=None, max_length=MAX_SCHOOL)
+    explanation: Explanation | None = None
+
+
 # --- endpoints ---
 
 
@@ -243,8 +249,7 @@ def matches(request: MatchRequest, store: Store) -> Matches:
     )
 
 
-@app.post("/api/explanations")
-def explanations(request: ExplainRequest, store: Store, client: Claude) -> Explanation:
+def _match_for(request: ExplainRequest, store: JobStore) -> tuple[JobProfile, Match]:
     job = store.by_code.get(request.soc_code)
     if job is None:
         raise HTTPException(404, f"No job with SOC code {request.soc_code!r}.")
@@ -255,13 +260,39 @@ def explanations(request: ExplainRequest, store: Store, client: Claude) -> Expla
         raise HTTPException(
             404, "This job is filtered out by your deal-breakers or minimum salary."
         )
+    return job, match
+
+
+def _need_claude(client, what: str) -> None:
     if client is None:
-        log.warning("Explanation refused: ANTHROPIC_API_KEY is not set")
+        log.warning("%s refused: ANTHROPIC_API_KEY is not set", what)
         raise HTTPException(503, "Claude is not set up on the server.")
+
+
+@app.post("/api/explanations")
+def explanations(request: ExplainRequest, store: Store, client: Claude) -> Explanation:
+    job, match = _match_for(request, store)
+    _need_claude(client, "Explanation")
     try:
         return explain_match(request.profile, job, match, client)
     except ExplanationError as error:
         log.warning("Explanation failed for %s: %s", job.soc_code, error)
+        raise HTTPException(502, str(error)) from error
+
+
+@app.post("/api/outreach")
+def outreach(request: OutreachRequest, store: Store, client: Claude) -> Outreach:
+    if request.explanation and request.explanation.soc_code != request.soc_code:
+        raise HTTPException(422, "The explanation is for a different job.")
+    job, match = _match_for(request, store)
+    _need_claude(client, "Outreach draft")
+    school = (request.school or "").strip() or None
+    try:
+        return draft_outreach(
+            request.profile, job, match, school, request.explanation, client
+        )
+    except ExplanationError as error:
+        log.warning("Outreach draft failed for %s: %s", job.soc_code, error)
         raise HTTPException(502, str(error)) from error
 
 

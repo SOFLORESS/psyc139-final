@@ -361,3 +361,75 @@ def test_explanation_errors(client):
 def test_explanation_without_claude_is_503(client):
     body = {"profile": profile(), "soc_code": "21-1021.00"}
     assert client.post("/api/explanations", json=body).status_code == 503
+
+
+# --- outreach ---
+
+DRAFT = {"message": "Hi [Name], I'm [Your name], a student at Mudd. Could we chat?"}
+
+
+def outreach_body(**kw):
+    return {"profile": profile(), "soc_code": "21-1021.00", **kw}
+
+
+def test_outreach_draft_from_claude(client):
+    fake = use_claude(DRAFT)
+    explanation = {"soc_code": "21-1021.00", "title": "Social Workers", **EXPLANATION}
+    r = client.post(
+        "/api/outreach",
+        json=outreach_body(school="  Harvey Mudd  ", explanation=explanation),
+    )
+    assert r.status_code == 200
+    assert r.json() == {"soc_code": "21-1021.00", "title": "Social Workers", **DRAFT}
+    sent = json.loads(fake.calls[0]["messages"][0]["content"])
+    assert sent["student"]["school"] == "Harvey Mudd"
+    assert sent["explanation"]["summary"] == EXPLANATION["summary"]
+    assert "soc_code" not in sent["explanation"]
+
+
+def test_outreach_works_without_school_or_explanation(client):
+    fake = use_claude(DRAFT)
+    assert client.post("/api/outreach", json=outreach_body()).status_code == 200
+    sent = json.loads(fake.calls[0]["messages"][0]["content"])
+    assert "school" not in sent["student"] and "explanation" not in sent
+
+
+@pytest.mark.parametrize(
+    "body, status",
+    [
+        (outreach_body(soc_code="00-0000.00"), 404),
+        (outreach_body(profile=profile(min_salary=100000)), 404),
+        (outreach_body(school="x" * 101), 422),
+        (outreach_body(extra=1), 422),
+        (
+            outreach_body(
+                explanation={"soc_code": "47-2031.00", "title": "C", **EXPLANATION}
+            ),
+            422,
+        ),
+        ({"profile": profile()}, 422),
+    ],
+)
+def test_outreach_rejects_bad_requests(client, body, status):
+    use_claude(DRAFT)
+    assert client.post("/api/outreach", json=body).status_code == status
+
+
+@pytest.mark.parametrize(
+    "reply, stop_reason",
+    [
+        (DRAFT, "refusal"),
+        (DRAFT, "max_tokens"),
+        ("not json", "end_turn"),
+        ({"message": ""}, "end_turn"),
+        ({"message": "x" * 1501}, "end_turn"),
+        ({**DRAFT, "subject": "Hi"}, "end_turn"),
+    ],
+)
+def test_unusable_outreach_is_502(client, reply, stop_reason):
+    use_claude(reply, stop_reason)
+    assert client.post("/api/outreach", json=outreach_body()).status_code == 502
+
+
+def test_outreach_without_claude_is_503(client):
+    assert client.post("/api/outreach", json=outreach_body()).status_code == 503
