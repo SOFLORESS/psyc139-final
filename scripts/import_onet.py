@@ -13,6 +13,10 @@ Two O*NET releases are combined:
 * 30.2 (text): work values. O*NET dropped Work Values in 30.3, so 30.2 is the
   last release that has them.
 
+Wages are optional and come from BLS, not O*NET: pass the yearly OEWS
+national file with --wages (see scripts.oews). Without it, wages already
+stored are kept.
+
 Occupations need interests and work styles to be imported. Work values,
 work context and skills are optional, since O*NET has none for some
 occupations. A job without work values gets the average values of its
@@ -34,6 +38,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
+from scripts.oews import collect_wages, load_oews, wages_for
 from src.schema.profile import (
     ONET_INTEREST_NAMES,
     ONET_SKILL_NAMES,
@@ -45,6 +50,7 @@ from src.schema.profile import (
     JobTraits,
     RelatedJob,
     Skills,
+    Wages,
     WorkContextScores,
     WorkStyles,
     WorkValues,
@@ -288,6 +294,44 @@ def save(jobs: list[JobProfile], database_url: str) -> None:
         )
 
 
+def attach_wages(jobs: list[JobProfile], wages: dict[str, Wages]) -> list[JobProfile]:
+    """Give each job the BLS wages for its SOC code (see scripts.oews)."""
+    out = []
+    for job in jobs:
+        traits = job.profile.model_copy(
+            update={"wages": wages_for(job.soc_code, wages)}
+        )
+        out.append(job.model_copy(update={"profile": traits}))
+    return out
+
+
+def keep_stored_wages(jobs: list[JobProfile], database_url: str) -> list[JobProfile]:
+    """Copy wages already in the database onto jobs imported without --wages."""
+    import psycopg
+
+    with psycopg.connect(database_url) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT to_regclass('occupations') IS NOT NULL",
+        )
+        if not cur.fetchone()[0]:
+            return jobs
+        cur.execute(
+            "SELECT soc_code, profile->'wages' FROM occupations "
+            "WHERE profile->'wages' IS NOT NULL AND profile->'wages' != 'null'"
+        )
+        stored = {code: Wages.model_validate(w) for code, w in cur.fetchall()}
+    return [
+        j.model_copy(
+            update={
+                "profile": j.profile.model_copy(update={"wages": stored[j.soc_code]})
+            }
+        )
+        if j.soc_code in stored
+        else j
+        for j in jobs
+    ]
+
+
 def summary(jobs: list[JobProfile], skipped: int) -> str:
     """One line saying how many jobs imported, and which optional data they lack."""
     estimated = sum(bool(j.profile.work_values_estimated_from) for j in jobs)
@@ -296,6 +340,9 @@ def summary(jobs: list[JobProfile], skipped: int) -> str:
         "work context": sum(j.profile.work_context is None for j in jobs),
         "skills": sum(j.profile.skills is None for j in jobs),
         "tasks": sum(not j.tasks for j in jobs),
+        "yearly wages": sum(
+            j.profile.wages is None or j.profile.wages.median is None for j in jobs
+        ),
     }
     lacking = ", ".join(f"{n} without {what}" for what, n in missing.items())
     return (
@@ -314,6 +361,11 @@ def main(argv: list[str] | None = None) -> int:
         "--values-source",
         type=Path,
         help=f"unzipped db_{VALUES_VERSION}_text directory (for Work Values)",
+    )
+    parser.add_argument(
+        "--wages",
+        type=Path,
+        help="BLS OEWS national file (national_M<year>_dl.xlsx, or its .zip)",
     )
     args = parser.parse_args(argv)
 
@@ -349,6 +401,11 @@ def main(argv: list[str] | None = None) -> int:
         tasks=main_files[TASKS_FILE],
         related=main_files[RELATED_FILE],
     )
+    if args.wages:
+        rows, year = load_oews(args.wages)
+        jobs = attach_wages(jobs, collect_wages(rows, year))
+    else:
+        jobs = keep_stored_wages(jobs, database_url)
     save(jobs, database_url)
     print(summary(jobs, skipped))
     return 0

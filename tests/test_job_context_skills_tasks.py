@@ -329,6 +329,12 @@ def test_data_notes_empty_for_complete_job():
     data = full_profile()
     data["work_context"] = {k: 0.5 for k in WorkContextScores.model_fields}
     data["skills"] = {k: 0.5 for k in Skills.model_fields}
+    data["wages"] = {
+        "year": 2025,
+        "bls_code": "15-1252",
+        "bls_title": "Software Developers",
+        "median": 135980,
+    }
     job = JobProfile(
         soc_code=CODE, title="X", tasks=["Do it."], profile=JobTraits(**data)
     )
