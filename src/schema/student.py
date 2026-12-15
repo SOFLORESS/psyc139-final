@@ -12,6 +12,8 @@ open-ended answers (Bolles' flower petals, the calling question):
   1 = constant), only for the items they spoke to.
 * deal_breakers: work context limits a job must not cross, e.g. "no more than
   occasional time outdoors". Jobs that cross one are filtered out.
+* min_salary: the lowest median yearly wage (US dollars) the student will
+  consider, from the salary petal. Jobs below it are filtered out.
 * skills: how strong the student is in each skill they named (0-1).
 * calling_embedding: the Voyage embedding of the student's calling answer
   (input_type "query").
@@ -79,6 +81,7 @@ class StudentProfile(Profile):
     weights: dict[Term, float] = Field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
     work_context: dict[WorkContext, float] = Field(default_factory=dict)
     deal_breakers: list[ContextLimit] = Field(default_factory=list)
+    min_salary: float | None = Field(default=None, ge=0)
     skills: dict[Skill, float] = Field(default_factory=dict)
     calling_embedding: list[float] | None = Field(
         default=None, min_length=DIMENSIONS, max_length=DIMENSIONS

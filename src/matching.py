@@ -21,9 +21,9 @@ the job or the student has no data for is left out and its weight is spread
 over the rest, never counted as 0. Each match carries plain-text notes on
 what was missing or estimated.
 
-Jobs that cross one of the student's deal-breakers are filtered out first.
-A job with no work context data cannot be checked, so it is kept with a
-note.
+Jobs that cross one of the student's deal-breakers, or whose median yearly
+wage (BLS) is below the student's minimum salary, are filtered out first.
+A job with no data to check against is kept with a note.
 """
 
 import math
@@ -51,7 +51,7 @@ class Ranking(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     matches: list[Match]
-    filtered_out: int  # jobs removed by a deal-breaker
+    filtered_out: int  # jobs removed by a deal-breaker or the salary floor
 
 
 def correlation(a: Sequence[float], b: Sequence[float]) -> float | None:
@@ -99,6 +99,17 @@ def deal_breaker_check(student: StudentProfile, job: JobProfile) -> bool | None:
         limit.allows(getattr(context, limit.dimension))
         for limit in student.deal_breakers
     )
+
+
+def salary_check(student: StudentProfile, job: JobProfile) -> bool | None:
+    """True if the job's median yearly wage meets the student's minimum,
+    False if below, None if the job has no yearly wage data."""
+    if student.min_salary is None:
+        return True
+    wages = job.profile.wages
+    if wages is None or wages.median is None:
+        return None
+    return wages.median >= student.min_salary
 
 
 def term_scores(
@@ -162,8 +173,14 @@ def notes_for(
     job: JobProfile,
     terms: Mapping[Term, float | None],
     checked: bool | None,
+    salary: bool | None = True,
 ) -> list[str]:
     notes = list(job.data_notes())
+    if salary is None:
+        notes.append(
+            "This job has no yearly wage data, so your minimum salary could "
+            "not be checked."
+        )
     if student.calling_embedding is not None and terms[Term.CALLING] is None:
         notes.append("This job has no embedding yet, so calling fit is not scored.")
     if checked is None:
@@ -186,14 +203,15 @@ def rank(
     passed, filtered_out = [], 0
     for job in jobs:
         checked = deal_breaker_check(student, job)
-        if checked is False:
+        salary = salary_check(student, job)
+        if checked is False or salary is False:
             filtered_out += 1
         else:
-            passed.append((job, checked))
+            passed.append((job, checked, salary))
 
-    calling = calling_scores(student, [j for j, _ in passed], embeddings or {})
+    calling = calling_scores(student, [j for j, *_ in passed], embeddings or {})
     matches = []
-    for job, checked in passed:
+    for job, checked, salary in passed:
         terms = term_scores(student, job, calling.get(job.soc_code))
         matches.append(
             Match(
@@ -201,7 +219,7 @@ def rank(
                 title=job.title,
                 score=combine(terms, student.weights),
                 terms=terms,
-                notes=notes_for(student, job, terms, checked),
+                notes=notes_for(student, job, terms, checked, salary),
             )
         )
     matches.sort(key=lambda m: (-m.score, m.title))

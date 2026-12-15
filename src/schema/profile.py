@@ -281,6 +281,29 @@ class RelatedJob(BaseModel):
     title: str = Field(min_length=1)
 
 
+class Wages(BaseModel):
+    """A job's US wages from the BLS Occupational Employment and Wage
+    Statistics (OEWS) national file, in dollars a year. Values BLS does not
+    publish are None. Some occupations are only paid by the hour (actors,
+    dancers): they have hourly_median and no annual figures.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    year: int = Field(ge=1997)
+    bls_code: str = Field(pattern=r"^\d{2}-\d{4}$")
+    bls_title: str = Field(min_length=1)
+    broader_group: bool = False  # True: wages are for the BLS group, not this job
+    employment: int | None = Field(default=None, ge=0)
+    mean: float | None = Field(default=None, ge=0)
+    pct10: float | None = Field(default=None, ge=0)
+    pct25: float | None = Field(default=None, ge=0)
+    median: float | None = Field(default=None, ge=0)
+    pct75: float | None = Field(default=None, ge=0)
+    pct90: float | None = Field(default=None, ge=0)
+    hourly_median: float | None = Field(default=None, ge=0)
+
+
 class JobTraits(Profile):
     """A job's scores. Same dimensions as Profile, but work values may be
     missing: O*NET 30.2 has none for some newer occupations (e.g. Software
@@ -291,13 +314,15 @@ class JobTraits(Profile):
 
     Work context and skills are job-only, and optional for the same reason:
     O*NET has no rating for some occupations. Matching skips a term the job
-    has no data for.
+    has no data for. Wages come from BLS, not O*NET, and are used only as a
+    salary filter.
     """
 
     work_values: WorkValues | None = None
     work_values_estimated_from: list[RelatedJob] = []
     work_context: WorkContextScores | None = None
     skills: Skills | None = None
+    wages: Wages | None = None
 
     @model_validator(mode="after")
     def _estimate_needs_values(self) -> "JobTraits":
@@ -338,6 +363,14 @@ class JobProfile(BaseModel):
             notes.append("No skills data for this job, so skills fit is not scored.")
         if not self.tasks:
             notes.append("No task descriptions for this job.")
+        wages = traits.wages
+        if wages is None or wages.median is None:
+            notes.append("No yearly wage data for this job.")
+        elif wages.broader_group:
+            notes.append(
+                f"Wages are for the broader BLS group {wages.bls_title!r} "
+                "(BLS does not report this job separately)."
+            )
         return notes
 
     def embedding_text(self) -> str:
