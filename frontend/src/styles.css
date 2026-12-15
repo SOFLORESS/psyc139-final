@@ -1,16 +1,37 @@
 :root {
-  --ink: #1f2430;
-  --muted: #5c6475;
-  --line: #d9dde5;
-  --bg: #f7f8fa;
-  --card: #ffffff;
-  --accent: #2f5fd0;
-  --accent-soft: #e6edfb;
-  --error: #b42318;
+  /* Fig palette: dark vanilla D3CBA7, sangria 9C040B, dark puce 502C3B,
+     field drab 6B5917, plus light tints of vanilla for backgrounds. */
+  --vanilla: #d3cba7;
+  --sangria: #9c040b;
+  --puce: #502c3b;
+  --drab: #6b5917;
+  --ink: var(--puce);
+  --muted: #6e5560;
+  --line: var(--vanilla);
+  --bg: #f6f2e7;
+  --card: #fcfaf4;
+  --panel: #ede6d1;
+  --accent: var(--sangria);
+  --accent-dark: #7a0309;
+  --accent-soft: #f2e3df;
+  --error: var(--sangria);
+  --serif: "Playfair Display Variable", Georgia, serif;
   font-family: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--ink);
   background: var(--bg);
   line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+h4,
+.intro-vice,
+.vice-letter,
+.intro-tagline,
+.intro-lead,
+.score {
+  font-family: var(--serif);
 }
 
 * {
@@ -70,6 +91,7 @@ h3 {
 
 .error {
   color: var(--error);
+  font-weight: 600;
 }
 
 button,
@@ -210,8 +232,8 @@ input[type="number"] {
 
 /* Review */
 .warnings {
-  background: #fff7e6;
-  border: 1px solid #f0d49a;
+  background: var(--panel);
+  border: 1px solid var(--vanilla);
   border-radius: 8px;
   padding: 0.75rem 1rem 0.75rem 2rem;
 }
@@ -432,7 +454,7 @@ a.button {
 
 .workers {
   margin: 0.25rem 0;
-  color: var(--muted);
+  color: var(--drab);
 }
 
 .rank {
@@ -445,8 +467,8 @@ a.button {
   margin-left: 0.5rem;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--panel);
+  color: var(--drab);
   font-size: 0.8rem;
 }
 
@@ -462,11 +484,11 @@ a.button {
 }
 
 .intro-title {
-  background: linear-gradient(180deg, var(--bg) 0%, #eef2fb 100%);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--panel) 100%);
 }
 
 .intro-letters {
-  background: #eef2fb;
+  background: var(--panel);
   justify-content: space-between;
   gap: 2rem;
 }
@@ -538,7 +560,7 @@ a.button {
 }
 
 .vice-word span {
-  color: var(--muted);
+  color: var(--drab);
 }
 
 button.star {
@@ -560,7 +582,7 @@ button.star svg {
 }
 
 button.star:hover {
-  color: #1e45a8;
+  color: var(--accent-dark);
 }
 
 button.star:focus-visible {
@@ -582,4 +604,23 @@ button.star:focus-visible {
   button.star {
     animation: none;
   }
+}
+
+a {
+  color: var(--accent);
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent-dark);
+  border-color: var(--accent-dark);
+}
+
+.intro-vice {
+  font-weight: 800;
+  color: var(--puce);
+}
+
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--accent);
 }
