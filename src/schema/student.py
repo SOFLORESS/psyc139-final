@@ -38,14 +38,10 @@ class Term(StrEnum):
     CALLING = "calling"  # calling statement vs. the job's tasks
 
 
-DEFAULT_WEIGHTS: dict[Term, float] = {
-    Term.INTERESTS: 0.30,
-    Term.WORK_VALUES: 0.20,
-    Term.WORK_STYLES: 0.10,
-    Term.ENVIRONMENT: 0.15,
-    Term.SKILLS: 0.10,
-    Term.CALLING: 0.15,
-}
+# Equal (unit) weights until the student's success ranking sets their own.
+# With no data to fit weights, unit weighting predicts nearly as well as
+# fitted weights (Dawes, 1979, "The robust beauty of improper linear models").
+DEFAULT_WEIGHTS: dict[Term, float] = {term: 1 / len(Term) for term in Term}
 
 
 class ContextLimit(BaseModel):
