@@ -3,6 +3,7 @@ import { buildProfile, getAssessment } from "./api.js";
 import LikertStep from "./steps/LikertStep.jsx";
 import OpenStep from "./steps/OpenStep.jsx";
 import SalaryStep from "./steps/SalaryStep.jsx";
+import Intro from "./pages/Intro.jsx";
 import Review from "./pages/Review.jsx";
 import Results from "./pages/Results.jsx";
 
@@ -28,7 +29,7 @@ export default function App() {
   const [step, setStep] = useState(saved.step ?? 0);
   const [draft, setDraft] = useState(saved.draft ?? null);
   const [profile, setProfile] = useState(saved.profile ?? null);
-  const [page, setPage] = useState(saved.page ?? "assessment");
+  const [page, setPage] = useState(saved.page ?? "intro");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
 
@@ -64,7 +65,7 @@ export default function App() {
     setStep(0);
     setDraft(null);
     setProfile(null);
-    setPage("assessment");
+    setPage("intro");
     window.scrollTo(0, 0);
   }
 
@@ -164,6 +165,17 @@ export default function App() {
         />
       );
     }
+  }
+
+  if (page === "intro") {
+    return (
+      <Intro
+        onStart={() => {
+          setPage("assessment");
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
   }
 
   return (

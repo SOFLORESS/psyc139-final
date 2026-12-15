@@ -7,7 +7,7 @@
   --accent: #2f5fd0;
   --accent-soft: #e6edfb;
   --error: #b42318;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--ink);
   background: var(--bg);
   line-height: 1.5;
@@ -70,6 +70,13 @@ h3 {
 
 .error {
   color: var(--error);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 button {
@@ -441,4 +448,138 @@ a.button {
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 0.8rem;
+}
+
+/* Intro */
+.intro-panel {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+.intro-title {
+  background: linear-gradient(180deg, var(--bg) 0%, #eef2fb 100%);
+}
+
+.intro-letters {
+  background: #eef2fb;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.intro-vice {
+  font-size: clamp(5rem, 22vw, 13rem);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  margin: 0;
+  line-height: 1;
+}
+
+.intro-tagline {
+  font-size: clamp(1.1rem, 3vw, 1.6rem);
+  font-style: italic;
+  font-weight: 300;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.intro-lead {
+  font-size: clamp(1.2rem, 3.2vw, 1.8rem);
+  font-style: italic;
+  font-weight: 300;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.vice-letters {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1.25rem;
+  text-align: left;
+}
+
+.vice-letters li {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.vice-letter {
+  font-size: clamp(3rem, 10vw, 5.5rem);
+  font-weight: 800;
+  line-height: 1;
+  width: 1.2em;
+  flex-shrink: 0;
+  text-align: center;
+  color: var(--accent);
+}
+
+.vice-word {
+  display: flex;
+  flex-direction: column;
+}
+
+.vice-word strong {
+  font-size: 1.1rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.vice-word span {
+  color: var(--muted);
+}
+
+button.star {
+  border: none;
+  background: none;
+  padding: 0.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--accent);
+  animation: bounce 1.4s ease-in-out infinite;
+}
+
+button.star svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+button.star:hover {
+  color: #1e45a8;
+}
+
+button.star:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@keyframes bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-0.45rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.star {
+    animation: none;
+  }
 }
