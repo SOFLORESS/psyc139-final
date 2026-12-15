@@ -9,6 +9,7 @@ there are under a thousand. If the built React app exists in frontend/dist,
 it is served at /.
 """
 
+import logging
 import os
 import threading
 from collections.abc import Callable
@@ -39,6 +40,8 @@ from src.schema.student import StudentProfile
 
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 MAX_TOP_N = 100
+
+log = logging.getLogger("vice")
 
 app = FastAPI(title="VICE", version="1.0")
 
@@ -215,6 +218,8 @@ def profile(
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     draft.warnings[:0] = warnings
+    for warning in draft.warnings:
+        log.warning("Profile built with a warning: %s", warning)
     return draft
 
 
@@ -251,10 +256,12 @@ def explanations(request: ExplainRequest, store: Store, client: Claude) -> Expla
             404, "This job is filtered out by your deal-breakers or minimum salary."
         )
     if client is None:
+        log.warning("Explanation refused: ANTHROPIC_API_KEY is not set")
         raise HTTPException(503, "Claude is not set up on the server.")
     try:
         return explain_match(request.profile, job, match, client)
     except ExplanationError as error:
+        log.warning("Explanation failed for %s: %s", job.soc_code, error)
         raise HTTPException(502, str(error)) from error
 
 
