@@ -11,6 +11,8 @@ import { TERM_LABELS, dollars, percent } from "../labels.js";
 
 // Ranked matches. Each one can be explained by Claude on request.
 const SCHOOL = "vice-school";
+const GEM_POOL = 100; // the API's default pool for /api/gems
+const BEST_FITS = 20; // how many jobs the Best fits view shows
 
 // LinkedIn's own people search. VICE only builds the link; the student
 // browses LinkedIn themselves, and no one's data passes through VICE.
@@ -92,7 +94,7 @@ export default function Results({ profile, warnings, onBack }) {
         <>
           <p className="lead">
             {view === "gems"
-              ? `Strong fits that few people have heard of: from your 100 best fits, the ${result.matches.length} with the fewest workers in the US.`
+              ? `The rarest jobs among your strong fits, not the best fits among rare jobs. Hidden gems starts from your ${GEM_POOL} best fits and shows the ${result.matches.length} that the fewest people in the US do, so a gem can sit far down your fit list. They are here to show good fits you may never have heard of.`
               : `The ${result.matches.length} best fits out of ${result.total_jobs} careers.`}
             {result.filtered_out > 0 &&
               ` ${result.filtered_out} were left out by your deal-breakers or minimum salary.`}
@@ -115,6 +117,7 @@ export default function Results({ profile, warnings, onBack }) {
               <MatchCard
                 key={m.soc_code}
                 match={m}
+                showRank={view === "gems"}
                 profile={profile}
                 school={school}
               />
@@ -126,7 +129,7 @@ export default function Results({ profile, warnings, onBack }) {
   );
 }
 
-function MatchCard({ match, profile, school }) {
+function MatchCard({ match, profile, school, showRank }) {
   const [explanation, setExplanation] = useState(null);
   const [state, setState] = useState("idle"); // idle | loading | error
   const [error, setError] = useState(null);
@@ -154,6 +157,14 @@ function MatchCard({ match, profile, school }) {
         <h3>{match.title}</h3>
         <span className="score">{percent(match.score)} fit</span>
       </div>
+      {showRank && (
+        <p className="rank">
+          #{match.fit_rank} of your fits
+          {match.fit_rank <= BEST_FITS && (
+            <span className="tag">Also in your best fits</span>
+          )}
+        </p>
+      )}
       {pay && <p className="pay">Median pay: {pay}</p>}
       {match.employment != null && (
         <p className="workers">

@@ -233,6 +233,7 @@ def test_matches_ranked_with_job_details(client):
     assert set(top["terms"]) == {t.value for t in Term}
     scores = [m["score"] for m in body["matches"]]
     assert scores == sorted(scores, reverse=True)
+    assert [m["fit_rank"] for m in body["matches"]] == [1, 2, 3]
 
 
 def test_matches_apply_deal_breakers_salary_and_top_n(client):
@@ -529,6 +530,7 @@ def test_gems_are_rarest_strong_fits_first(gem_client):
     codes = [m["soc_code"] for m in body["matches"]]
     assert codes == ["19-1032.00", "21-1021.00", "25-2021.00"]
     assert [m["employment"] for m in body["matches"]] == [9000, 700000, 1500000]
+    assert [m["fit_rank"] for m in body["matches"]] == [3, 4, 5]
     assert body["total_jobs"] == 6
 
 

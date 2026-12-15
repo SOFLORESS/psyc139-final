@@ -156,6 +156,7 @@ class MatchOut(Match):
     median_wage: float | None  # yearly, US dollars (BLS OEWS)
     hourly_median_wage: float | None
     employment: int | None  # US workers in this job (BLS OEWS)
+    fit_rank: int  # 1 = the student's best fit among all jobs that passed
 
 
 class Matches(BaseModel):
@@ -243,7 +244,7 @@ def profile(
     return draft
 
 
-def _match_out(match: Match, store: JobStore) -> MatchOut:
+def _match_out(match: Match, store: JobStore, fit_rank: int) -> MatchOut:
     job = store.by_code[match.soc_code]
     wages = job.profile.wages
     return MatchOut(
@@ -252,6 +253,7 @@ def _match_out(match: Match, store: JobStore) -> MatchOut:
         median_wage=wages.median if wages else None,
         hourly_median_wage=wages.hourly_median if wages else None,
         employment=employment(job),
+        fit_rank=fit_rank,
     )
 
 
@@ -259,7 +261,7 @@ def _match_out(match: Match, store: JobStore) -> MatchOut:
 def matches(request: MatchRequest, store: Store) -> Matches:
     ranking = rank(request.profile, store.jobs, store.embeddings, request.top_n)
     return Matches(
-        matches=[_match_out(m, store) for m in ranking.matches],
+        matches=[_match_out(m, store, i + 1) for i, m in enumerate(ranking.matches)],
         filtered_out=ranking.filtered_out,
         total_jobs=len(store.jobs),
     )
@@ -269,8 +271,9 @@ def matches(request: MatchRequest, store: Store) -> Matches:
 def gems(request: GemsRequest, store: Store) -> Matches:
     ranking = rank(request.profile, store.jobs, store.embeddings, request.pool)
     found = hidden_gems(ranking.matches, store.by_code, request.pool, request.top_n)
+    ranks = {m.soc_code: i + 1 for i, m in enumerate(ranking.matches)}
     return Matches(
-        matches=[_match_out(m, store) for m in found],
+        matches=[_match_out(m, store, ranks[m.soc_code]) for m in found],
         filtered_out=ranking.filtered_out,
         total_jobs=len(store.jobs),
     )

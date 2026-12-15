@@ -125,7 +125,8 @@ Response `200`:
       "description": "...",
       "median_wage": 58000,
       "hourly_median_wage": 27.9,
-      "employment": 350000
+      "employment": 350000,
+      "fit_rank": 1
     }
   ],
   "filtered_out": 12,
@@ -138,6 +139,8 @@ data, or no student preference). `filtered_out` counts jobs removed by a
 deal-breaker or the salary floor. Wages are null when BLS has none.
 `employment` is the number of US workers in the job (BLS OEWS), or null when
 BLS has no count of its own for it (none, or only for a broader BLS group).
+`fit_rank` is the job's place in the student's full fit ranking (1 = best
+fit among the jobs that passed the filters).
 
 ## POST /api/gems
 
@@ -150,7 +153,9 @@ is 1 to 100 (default 20); `pool` is 1 to 1000 (default 100).
 Response `200`: the same shape as `/api/matches`. `matches` are taken from
 the student's `pool` best matches, leaving out jobs whose `employment` is
 null, and sorted by `employment`, fewest workers first (ties: better fit
-first).
+first). So these are the rarest jobs among the student's strong fits, not
+the best fits among rare jobs; `fit_rank` shows where each sits in the fit
+ranking.
 
 ## POST /api/explanations
 
