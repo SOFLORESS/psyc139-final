@@ -7,7 +7,7 @@
   --accent: #2f5fd0;
   --accent-soft: #e6edfb;
   --error: #b42318;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--ink);
   background: var(--bg);
   line-height: 1.5;
@@ -70,6 +70,13 @@ h3 {
 
 .error {
   color: var(--error);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 button {
