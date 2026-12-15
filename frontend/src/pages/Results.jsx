@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import {
   draftOutreach,
   explainMatch,
+  findPlaces,
+  getGems,
   getMatches,
   suggestAssociations,
 } from "../api.js";
@@ -25,6 +27,7 @@ const careerOneStop = (title) =>
   `https://www.careeronestop.org/Toolkit/Training/find-professional-associations.aspx?keyword=${encodeURIComponent(title.split(",")[0])}`;
 
 export default function Results({ profile, warnings, onBack }) {
+  const [view, setView] = useState("best"); // best | gems
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [school, setSchool] = useState(() => localStorage.getItem(SCHOOL) ?? "");
@@ -35,19 +38,39 @@ export default function Results({ profile, warnings, onBack }) {
     let current = true;
     setResult(null);
     setError(null);
-    getMatches(profile).then(
+    (view === "gems" ? getGems : getMatches)(profile).then(
       (r) => current && setResult(r),
       (e) => current && setError(e.message),
     );
     return () => {
       current = false;
     };
-  }, [profile]);
+  }, [profile, view]);
 
   return (
     <section>
       <h2>Your matches</h2>
-      <button onClick={onBack}>Change my profile</button>
+      <div className="add">
+        <button onClick={onBack}>Change my profile</button>
+        <div className="tabs" role="tablist">
+          <button
+            role="tab"
+            aria-selected={view === "best"}
+            className={view === "best" ? "primary" : ""}
+            onClick={() => setView("best")}
+          >
+            Best fits
+          </button>
+          <button
+            role="tab"
+            aria-selected={view === "gems"}
+            className={view === "gems" ? "primary" : ""}
+            onClick={() => setView("gems")}
+          >
+            Hidden gems
+          </button>
+        </div>
+      </div>
       {profile.calling_embedding == null && (
         <div className="warnings">
           <p>
@@ -68,8 +91,9 @@ export default function Results({ profile, warnings, onBack }) {
       {result && (
         <>
           <p className="lead">
-            The {result.matches.length} best fits out of {result.total_jobs}{" "}
-            careers.
+            {view === "gems"
+              ? `Strong fits that few people have heard of: from your 100 best fits, the ${result.matches.length} with the fewest workers in the US.`
+              : `The ${result.matches.length} best fits out of ${result.total_jobs} careers.`}
             {result.filtered_out > 0 &&
               ` ${result.filtered_out} were left out by your deal-breakers or minimum salary.`}
           </p>
@@ -131,6 +155,12 @@ function MatchCard({ match, profile, school }) {
         <span className="score">{percent(match.score)} fit</span>
       </div>
       {pay && <p className="pay">Median pay: {pay}</p>}
+      {match.employment != null && (
+        <p className="workers">
+          About {match.employment.toLocaleString("en-US")} people do this job
+          in the US.
+        </p>
+      )}
       <p>{match.description}</p>
       <div className="terms">
         {Object.entries(TERM_LABELS).map(([term, name]) => {
@@ -269,6 +299,7 @@ function Connect({ match, profile, school, explanation }) {
       )}
       {error && <p className="error">{error}</p>}
       <Groups match={match} />
+      <UnexpectedPlaces match={match} />
     </div>
   );
 }
@@ -362,6 +393,55 @@ function Groups({ match }) {
         </a>{" "}
         <span className="hint">(U.S. Department of Labor association finder)</span>
       </p>
+    </div>
+  );
+}
+
+function UnexpectedPlaces({ match }) {
+  const [places, setPlaces] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function search() {
+    setBusy(true);
+    setError(null);
+    try {
+      setPlaces((await findPlaces(match.soc_code)).places);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="places">
+      <h4>Unexpected places</h4>
+      {places == null ? (
+        <button onClick={search} disabled={busy}>
+          {busy ? "Searching the web... (this can take a minute)" : "Find unexpected places"}
+        </button>
+      ) : places.length === 0 ? (
+        <p className="hint">No surprising places with a solid source turned up.</p>
+      ) : (
+        <>
+          <ul>
+            {places.map((p) => (
+              <li key={p.name}>
+                <strong>{p.name}</strong>: {p.what}{" "}
+                <a href={p.source_url} target="_blank" rel="noopener noreferrer">
+                  Source: {p.source_title || "link"}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="hint">
+            Found by AI (Claude) with a web search. Sources may be old, so check
+            them before reaching out.
+          </p>
+        </>
+      )}
+      {error && <p className="error">{error}</p>}
     </div>
   );
 }

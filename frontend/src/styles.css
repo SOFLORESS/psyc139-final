@@ -417,3 +417,13 @@ a.button {
 .draft label {
   display: block;
 }
+
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.workers {
+  margin: 0.25rem 0;
+  color: var(--muted);
+}

@@ -35,8 +35,10 @@ from src.assessment.questions import (
 )
 from src.associations import Associations, suggest_associations
 from src.explain import Explanation, ExplanationError, explain_match
+from src.gems import DEFAULT_POOL, employment, hidden_gems
 from src.matching import Match, load_jobs, rank
 from src.outreach import MAX_SCHOOL, Outreach, draft_outreach
+from src.places import Places, find_places
 from src.schema.profile import JobProfile, Skill, WorkContext
 from src.schema.student import StudentProfile
 
@@ -153,12 +155,17 @@ class MatchOut(Match):
     description: str
     median_wage: float | None  # yearly, US dollars (BLS OEWS)
     hourly_median_wage: float | None
+    employment: int | None  # US workers in this job (BLS OEWS)
 
 
 class Matches(BaseModel):
     matches: list[MatchOut]
     filtered_out: int
     total_jobs: int
+
+
+class GemsRequest(MatchRequest):
+    pool: int = Field(default=DEFAULT_POOL, ge=1, le=1000)
 
 
 class ExplainRequest(BaseModel):
@@ -168,7 +175,7 @@ class ExplainRequest(BaseModel):
     soc_code: str
 
 
-class AssociationsRequest(BaseModel):
+class JobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     soc_code: str
@@ -236,23 +243,36 @@ def profile(
     return draft
 
 
+def _match_out(match: Match, store: JobStore) -> MatchOut:
+    job = store.by_code[match.soc_code]
+    wages = job.profile.wages
+    return MatchOut(
+        **match.model_dump(),
+        description=job.description,
+        median_wage=wages.median if wages else None,
+        hourly_median_wage=wages.hourly_median if wages else None,
+        employment=employment(job),
+    )
+
+
 @app.post("/api/matches")
 def matches(request: MatchRequest, store: Store) -> Matches:
     ranking = rank(request.profile, store.jobs, store.embeddings, request.top_n)
-    out = []
-    for match in ranking.matches:
-        job = store.by_code[match.soc_code]
-        wages = job.profile.wages
-        out.append(
-            MatchOut(
-                **match.model_dump(),
-                description=job.description,
-                median_wage=wages.median if wages else None,
-                hourly_median_wage=wages.hourly_median if wages else None,
-            )
-        )
     return Matches(
-        matches=out, filtered_out=ranking.filtered_out, total_jobs=len(store.jobs)
+        matches=[_match_out(m, store) for m in ranking.matches],
+        filtered_out=ranking.filtered_out,
+        total_jobs=len(store.jobs),
+    )
+
+
+@app.post("/api/gems")
+def gems(request: GemsRequest, store: Store) -> Matches:
+    ranking = rank(request.profile, store.jobs, store.embeddings, request.pool)
+    found = hidden_gems(ranking.matches, store.by_code, request.pool, request.top_n)
+    return Matches(
+        matches=[_match_out(m, store) for m in found],
+        filtered_out=ranking.filtered_out,
+        total_jobs=len(store.jobs),
     )
 
 
@@ -304,9 +324,7 @@ def outreach(request: OutreachRequest, store: Store, client: Claude) -> Outreach
 
 
 @app.post("/api/associations")
-def associations(
-    request: AssociationsRequest, store: Store, client: Claude
-) -> Associations:
+def associations(request: JobRequest, store: Store, client: Claude) -> Associations:
     job = store.by_code.get(request.soc_code)
     if job is None:
         raise HTTPException(404, f"No job with SOC code {request.soc_code!r}.")
@@ -315,6 +333,19 @@ def associations(
         return suggest_associations(job, client)
     except ExplanationError as error:
         log.warning("Association suggestions failed for %s: %s", job.soc_code, error)
+        raise HTTPException(502, str(error)) from error
+
+
+@app.post("/api/places")
+def places(request: JobRequest, store: Store, client: Claude) -> Places:
+    job = store.by_code.get(request.soc_code)
+    if job is None:
+        raise HTTPException(404, f"No job with SOC code {request.soc_code!r}.")
+    _need_claude(client, "Place search")
+    try:
+        return find_places(job, client)
+    except ExplanationError as error:
+        log.warning("Place search failed for %s: %s", job.soc_code, error)
         raise HTTPException(502, str(error)) from error
 
 

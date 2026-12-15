@@ -124,7 +124,8 @@ Response `200`:
       "notes": ["Plain-text notes on missing or estimated data"],
       "description": "...",
       "median_wage": 58000,
-      "hourly_median_wage": 27.9
+      "hourly_median_wage": 27.9,
+      "employment": 350000
     }
   ],
   "filtered_out": 12,
@@ -135,6 +136,21 @@ Response `200`:
 Best match first. A term is null when it was not scored for that job (no
 data, or no student preference). `filtered_out` counts jobs removed by a
 deal-breaker or the salary floor. Wages are null when BLS has none.
+`employment` is the number of US workers in the job (BLS OEWS), or null when
+BLS has no count of its own for it (none, or only for a broader BLS group).
+
+## POST /api/gems
+
+Hidden gems: strong fits that few people work in. A second view of the same
+ranking as `/api/matches` (same scores, deal-breakers and salary floor).
+
+Request: `{"profile": StudentProfile, "top_n": 20, "pool": 100}`. `top_n`
+is 1 to 100 (default 20); `pool` is 1 to 1000 (default 100).
+
+Response `200`: the same shape as `/api/matches`. `matches` are taken from
+the student's `pool` best matches, leaving out jobs whose `employment` is
+null, and sorted by `employment`, fewest workers first (ties: better fit
+first).
 
 ## POST /api/explanations
 
@@ -226,6 +242,37 @@ suggestions: the app labels them so, links each name to a web search, and
 links to CareerOneStop's association finder as a verified source. Claude
 sees only the job's title, description and tasks. Unknown SOC code: 404.
 Claude not configured: 503. Unusable reply: 502.
+
+## POST /api/places
+
+Unexpected places: real employers or settings where people do this job that
+a student might not expect, found by Claude with Anthropic's web search
+tool. Runs only when the student asks, since each search costs money.
+
+Request: `{"soc_code": "21-1021.00"}`.
+
+Response `200`:
+
+```json
+{
+  "soc_code": "21-1021.00",
+  "title": "Child, Family, and School Social Workers",
+  "places": [
+    {
+      "name": "Employer or setting",
+      "what": "One sentence on the job there.",
+      "source_url": "https://...",
+      "source_title": "The page's title"
+    }
+  ]
+}
+```
+
+Zero to 4 places, no duplicate names. Every `source_url` is a page that
+came back from Claude's web search for this request; places citing any
+other URL are dropped. Claude sees only the job's title, description and
+tasks. Unknown SOC code: 404. Claude not configured: 503. Unusable reply,
+or a search that does not finish: 502.
 
 ## GET /
 
