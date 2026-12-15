@@ -127,6 +127,15 @@ class Profile(BaseModel):
     work_styles: WorkStyles
 
 
+class JobTraits(Profile):
+    """A job's scores. Same dimensions as Profile, but work values may be
+    missing: O*NET 30.2 has none for some newer occupations (e.g. Software
+    Developers). Matching should then use interests and work styles only.
+    """
+
+    work_values: WorkValues | None = None
+
+
 class JobProfile(BaseModel):
     """An O*NET occupation described in the shared schema."""
 
@@ -135,7 +144,7 @@ class JobProfile(BaseModel):
     soc_code: str = Field(pattern=r"^\d{2}-\d{4}\.\d{2}$")
     title: str = Field(min_length=1)
     description: str = ""
-    profile: Profile
+    profile: JobTraits
 
 
 # O*NET element names, as they appear in the database files, mapped to our keys.

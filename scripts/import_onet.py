@@ -12,7 +12,8 @@ Two O*NET releases are combined:
 * 30.2 (text): work values. O*NET dropped Work Values in 30.3, so 30.2 is the
   last release that has them.
 
-Only occupations with all three kinds of data are imported.
+Occupations need interests and work styles to be imported. Work values are
+optional, since 30.2 has none for some newer occupations.
 
 The database is chosen only by DATABASE_URL. The import is idempotent: it
 creates the table if needed and upserts by SOC code; it never deletes rows.
@@ -35,7 +36,7 @@ from src.schema.profile import (
     ONET_WORK_VALUE_NAMES,
     Interests,
     JobProfile,
-    Profile,
+    JobTraits,
     WorkStyles,
     WorkValues,
     normalize_onet,
@@ -115,11 +116,9 @@ def build_jobs(
         i = interest_scores.get(code)
         v = value_scores.get(code)
         w = style_scores.get(code)
-        # Some occupations lack interest, value or style data; skip those.
+        # Some occupations lack interest or style data; skip those.
         if not (
-            complete(i, ONET_INTEREST_NAMES)
-            and complete(v, ONET_WORK_VALUE_NAMES)
-            and complete(w, ONET_WORK_STYLE_NAMES)
+            complete(i, ONET_INTEREST_NAMES) and complete(w, ONET_WORK_STYLE_NAMES)
         ):
             skipped += 1
             continue
@@ -128,9 +127,11 @@ def build_jobs(
                 soc_code=code,
                 title=row["Title"],
                 description=row.get("Description", ""),
-                profile=Profile(
+                profile=JobTraits(
                     interests=Interests(**i),
-                    work_values=WorkValues(**v),
+                    work_values=(
+                        WorkValues(**v) if complete(v, ONET_WORK_VALUE_NAMES) else None
+                    ),
                     work_styles=WorkStyles(**w),
                 ),
             )
@@ -200,7 +201,11 @@ def main(argv: list[str] | None = None) -> int:
         value_files[WORK_VALUES_FILE],
     )
     save(jobs, database_url)
-    print(f"Imported {len(jobs)} occupations ({skipped} skipped: missing O*NET data).")
+    no_values = sum(j.profile.work_values is None for j in jobs)
+    print(
+        f"Imported {len(jobs)} occupations ({no_values} without work values; "
+        f"{skipped} skipped: missing O*NET data)."
+    )
     return 0
 
 

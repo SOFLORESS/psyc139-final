@@ -116,7 +116,7 @@ def test_build_jobs_maps_onet_files():
     assert job.profile.work_values.independence == 0.0
 
 
-def test_build_jobs_skips_occupation_missing_work_values():
+def test_build_jobs_keeps_occupation_missing_work_values():
     occ = table(
         ["O*NET-SOC Code", "Title", "Description"],
         [["15-1252.00", "Software Developers", "Builds software."]],
@@ -127,8 +127,31 @@ def test_build_jobs_skips_occupation_missing_work_values():
         score_file("15-1252.00", STYLES, "WI", "0.0"),
         score_file("15-1252.00", VALUES[:-1], "EX", delimiter="\t"),
     )
+    assert skipped == 0
+    [job] = jobs
+    assert job.profile.work_values is None
+
+
+def test_build_jobs_skips_occupation_missing_work_styles():
+    occ = table(
+        ["O*NET-SOC Code", "Title", "Description"],
+        [["15-1252.00", "Software Developers", "Builds software."]],
+    )
+    jobs, skipped = build_jobs(
+        occ,
+        score_file("15-1252.00", INTERESTS, "OI"),
+        score_file("15-1252.00", STYLES[:-1], "WI", "0.0"),
+        score_file("15-1252.00", VALUES, "EX", delimiter="\t"),
+    )
     assert jobs == []
     assert skipped == 1
+
+
+def test_student_profile_requires_work_values():
+    data = full_profile()
+    del data["work_values"]
+    with pytest.raises(ValidationError):
+        Profile.model_validate(data)
 
 
 def test_normalize_onet_work_values_scale():
