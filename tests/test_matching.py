@@ -144,6 +144,22 @@ def test_environment_and_skills_scored_only_when_both_sides_have_data():
     assert plain["21-1011.00"].terms[Term.ENVIRONMENT] is None
 
 
+def test_skills_penalize_only_shortfalls():
+    skills = flat(Skills, 0.5, speaking=0.8, programming=0.2)
+    s = student(skills={"speaking": 0.6, "programming": 1.0})
+    [m] = rank(s, [job("15-1252.00", "Dev", skills=skills)]).matches
+    # speaking: job needs 0.8, student has 0.6 -> shortfall 0.2;
+    # programming: student exceeds the job's 0.2 -> no penalty.
+    assert m.terms[Term.SKILLS] == pytest.approx(1 - 0.2 / 2)
+
+
+def test_overqualified_student_gets_full_skills_fit():
+    skills = flat(Skills, 0.3)
+    s = student(skills={"speaking": 1.0, "writing": 0.9})
+    [m] = rank(s, [job("15-1252.00", "Dev", skills=skills)]).matches
+    assert m.terms[Term.SKILLS] == 1.0
+
+
 # --- deal-breakers ---
 
 

@@ -10,8 +10,10 @@ Each job gets a score from 0 to 1 per term of person-job fit:
   everything higher or lower than O*NET does.
 * environment: 1 minus the mean distance between the work context levels
   the student wants and the job's, over the items the student spoke to.
-* skills: 1 minus the mean distance between the student's skill levels and
-  how important each skill is to the job, over the skills they named.
+* skills: 1 minus the mean shortfall, over the skills the student named, of
+  the student's level below how important the skill is to the job. Being
+  stronger than the job needs is not penalized: in the Theory of Work
+  Adjustment's abilities-requirements fit, only a shortfall hurts.
 * calling: cosine similarity between the student's calling embedding and the
   job's, rescaled across the jobs being ranked so the closest is 1 and the
   farthest 0 (raw embedding similarities sit in a narrow band).
@@ -82,6 +84,13 @@ def level_fit(wanted: Mapping[str, float], job: BaseModel) -> float:
     return 1.0 - sum(abs(v - getattr(job, k)) for k, v in wanted.items()) / len(wanted)
 
 
+def shortfall_fit(levels: Mapping[str, float], job: BaseModel) -> float:
+    """1 minus the mean amount the job needs beyond the student's level."""
+    return 1.0 - sum(max(0.0, getattr(job, k) - v) for k, v in levels.items()) / len(
+        levels
+    )
+
+
 def cosine(a: Sequence[float], b: Sequence[float]) -> float:
     norm = math.sqrt(sum(x * x for x in a) * sum(y * y for y in b))
     return sum(x * y for x, y in zip(a, b)) / norm if norm else 0.0
@@ -130,7 +139,7 @@ def term_scores(
             else None
         ),
         Term.SKILLS: (
-            level_fit(student.skills, traits.skills)
+            shortfall_fit(student.skills, traits.skills)
             if student.skills and traits.skills is not None
             else None
         ),
