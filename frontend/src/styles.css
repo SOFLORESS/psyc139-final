@@ -409,3 +409,11 @@ a.button {
   color: var(--accent);
   text-decoration: none;
 }
+
+.draft {
+  margin-top: 0.75rem;
+}
+
+.draft label {
+  display: block;
+}

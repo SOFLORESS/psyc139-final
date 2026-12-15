@@ -44,3 +44,5 @@ export const draftOutreach = (profile, socCode, school, explanation) =>
     school: school || null,
     explanation: explanation ?? null,
   });
+export const suggestAssociations = (socCode) =>
+  request("/api/associations", { soc_code: socCode });

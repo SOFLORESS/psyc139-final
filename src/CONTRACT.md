@@ -159,8 +159,11 @@ Unusable reply: 502.
 
 ## POST /api/outreach
 
-Drafts a short coffee-chat message the student can send to someone who
-works in a matched job. The student edits and sends it themselves.
+Drafts two coffee-chat messages the student can send to someone who works
+in a matched job: a LinkedIn connection-request note (free accounts cannot
+message people they are not connected to) and a longer message for email,
+an alumni network, or LinkedIn once the person accepts. The student edits
+and sends them themselves.
 
 Request:
 
@@ -182,11 +185,13 @@ Response `200`:
 {
   "soc_code": "21-1021.00",
   "title": "Child, Family, and School Social Workers",
+  "connection_note": "Hi [Name], ...",
   "message": "Hi [Name], ..."
 }
 ```
 
-`message` is plain text, at most 1500 characters. Anything Claude does not
+Both are plain text. `connection_note` is at most 200 characters (LinkedIn's
+limit for free accounts); `message` is at most 1500. Anything Claude does not
 know (names, personal details) is a `[bracketed placeholder]`. Claude sees
 the same scores as for explanations, plus the school and explanation if
 given; never the student's written answers. Errors are the same as for
@@ -195,6 +200,32 @@ given; never the student's written answers. Errors are the same as for
 Finding people is not an API call: the app links to LinkedIn's own people
 search for the job title (and the school, if given). VICE never looks up,
 stores or sends anyone's data.
+
+## POST /api/associations
+
+Claude suggests professional associations for one job, as a way to meet
+people in the field.
+
+Request: `{"soc_code": "21-1021.00"}`.
+
+Response `200`:
+
+```json
+{
+  "soc_code": "21-1021.00",
+  "title": "Child, Family, and School Social Workers",
+  "associations": [
+    {"name": "National Association of Social Workers", "why": "One sentence."}
+  ]
+}
+```
+
+One to 3 associations, no duplicate names. Each has a `name` (up to 150
+characters) and a `why` (up to 300); there are no URLs. These are AI
+suggestions: the app labels them so, links each name to a web search, and
+links to CareerOneStop's association finder as a verified source. Claude
+sees only the job's title, description and tasks. Unknown SOC code: 404.
+Claude not configured: 503. Unusable reply: 502.
 
 ## GET /
 

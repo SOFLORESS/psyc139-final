@@ -33,6 +33,7 @@ from src.assessment.questions import (
     Construct,
     OpenPrompt,
 )
+from src.associations import Associations, suggest_associations
 from src.explain import Explanation, ExplanationError, explain_match
 from src.matching import Match, load_jobs, rank
 from src.outreach import MAX_SCHOOL, Outreach, draft_outreach
@@ -167,6 +168,12 @@ class ExplainRequest(BaseModel):
     soc_code: str
 
 
+class AssociationsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    soc_code: str
+
+
 class OutreachRequest(ExplainRequest):
     school: str | None = Field(default=None, max_length=MAX_SCHOOL)
     explanation: Explanation | None = None
@@ -293,6 +300,21 @@ def outreach(request: OutreachRequest, store: Store, client: Claude) -> Outreach
         )
     except ExplanationError as error:
         log.warning("Outreach draft failed for %s: %s", job.soc_code, error)
+        raise HTTPException(502, str(error)) from error
+
+
+@app.post("/api/associations")
+def associations(
+    request: AssociationsRequest, store: Store, client: Claude
+) -> Associations:
+    job = store.by_code.get(request.soc_code)
+    if job is None:
+        raise HTTPException(404, f"No job with SOC code {request.soc_code!r}.")
+    _need_claude(client, "Association suggestions")
+    try:
+        return suggest_associations(job, client)
+    except ExplanationError as error:
+        log.warning("Association suggestions failed for %s: %s", job.soc_code, error)
         raise HTTPException(502, str(error)) from error
 
 

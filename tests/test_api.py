@@ -365,7 +365,11 @@ def test_explanation_without_claude_is_503(client):
 
 # --- outreach ---
 
-DRAFT = {"message": "Hi [Name], I'm [Your name], a student at Mudd. Could we chat?"}
+DRAFT = {
+    "connection_note": "Hi [Name], I'm a Mudd student curious about social work. "
+    "I'd love to connect!",
+    "message": "Hi [Name], I'm [Your name], a student at Mudd. Could we chat?",
+}
 
 
 def outreach_body(**kw):
@@ -421,8 +425,11 @@ def test_outreach_rejects_bad_requests(client, body, status):
         (DRAFT, "refusal"),
         (DRAFT, "max_tokens"),
         ("not json", "end_turn"),
-        ({"message": ""}, "end_turn"),
-        ({"message": "x" * 1501}, "end_turn"),
+        ({**DRAFT, "message": ""}, "end_turn"),
+        ({**DRAFT, "message": "x" * 1501}, "end_turn"),
+        ({**DRAFT, "connection_note": ""}, "end_turn"),
+        ({**DRAFT, "connection_note": "x" * 201}, "end_turn"),  # LinkedIn limit
+        ({"message": DRAFT["message"]}, "end_turn"),  # no connection note
         ({**DRAFT, "subject": "Hi"}, "end_turn"),
     ],
 )
@@ -433,3 +440,59 @@ def test_unusable_outreach_is_502(client, reply, stop_reason):
 
 def test_outreach_without_claude_is_503(client):
     assert client.post("/api/outreach", json=outreach_body()).status_code == 503
+
+
+# --- associations ---
+
+GROUPS = {
+    "associations": [
+        {"name": "National Association of Social Workers", "why": "Student rates."},
+        {"name": "Council on Social Work Education", "why": "Events for students."},
+    ]
+}
+
+
+def test_associations_from_claude(client):
+    fake = use_claude(GROUPS)
+    r = client.post("/api/associations", json={"soc_code": "21-1021.00"})
+    assert r.status_code == 200
+    assert r.json() == {"soc_code": "21-1021.00", "title": "Social Workers", **GROUPS}
+    sent = json.loads(fake.calls[0]["messages"][0]["content"])
+    assert set(sent) == {"title", "description", "tasks"}  # nothing about the student
+
+
+def test_associations_drop_duplicate_names(client):
+    first = GROUPS["associations"][0]
+    use_claude({"associations": [first, {**first, "name": first["name"].upper()}]})
+    r = client.post("/api/associations", json={"soc_code": "21-1021.00"})
+    assert r.json()["associations"] == [first]
+
+
+@pytest.mark.parametrize(
+    "reply, stop_reason",
+    [
+        (GROUPS, "refusal"),
+        ("not json", "end_turn"),
+        ({"associations": []}, "end_turn"),
+        ({"associations": GROUPS["associations"] * 2}, "end_turn"),  # more than 3
+        ({"associations": [{"name": "", "why": "x"}]}, "end_turn"),
+        ({"associations": [{"name": "A", "why": "x", "url": "http://a"}]}, "end_turn"),
+    ],
+)
+def test_unusable_associations_are_502(client, reply, stop_reason):
+    use_claude(reply, stop_reason)
+    r = client.post("/api/associations", json={"soc_code": "21-1021.00"})
+    assert r.status_code == 502
+
+
+def test_association_errors(client):
+    assert (
+        client.post("/api/associations", json={"soc_code": "21-1021.00"}).status_code
+        == 503
+    )
+    use_claude(GROUPS)
+    assert (
+        client.post("/api/associations", json={"soc_code": "00-0000.00"}).status_code
+        == 404
+    )
+    assert client.post("/api/associations", json={}).status_code == 422
