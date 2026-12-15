@@ -17,6 +17,9 @@ sqlmodel==0.0.42        # SQLAlchemy + Pydantic; the ORM students see
 alembic==1.20.0         # migrations — the thing that bites in class 12
 psycopg[binary]==3.3.6  # Postgres driver, needed once you deploy
 
+# --- AI (VICE) ---
+anthropic==2.21.0      # Claude: scoring open-ended answers, explaining matches
+
 # --- config (class 12) ---
 python-dotenv==1.2.3
 
