@@ -85,6 +85,29 @@ Postgres, when a lab needs it, runs from the top of the repo:
 labs teach the commands themselves: know what a shortcut stands for before you
 lean on it.
 
+## Running VICE
+
+The API spec is `src/CONTRACT.md`. From the top of the repo:
+
+```bash
+pip install -r requirements.txt
+uvicorn src.main:app --reload          # the API on :8000
+
+cd frontend
+npm install
+npm run dev                            # the app on :5173, which forwards /api to :8000
+```
+
+`npm run build` writes `frontend/dist`, which the API then serves at `/`, so
+in production one service runs both. On Render, one web service is enough:
+
+* Build command: `pip install -r requirements.txt && cd frontend && npm ci && npm run build`
+* Start command: `uvicorn src.main:app --host 0.0.0.0 --port $PORT`
+* Environment: `DATABASE_URL` (Neon), `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`
+
+Without `ANTHROPIC_API_KEY`, written answers are not scored (the student is
+told) and match explanations return 503.
+
 ## Layout
 
 ```
