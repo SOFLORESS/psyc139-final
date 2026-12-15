@@ -1,8 +1,6 @@
 # E190BO — a repo for one lab
 
-Every E190BO repo starts here: one for each lab from Lab 5 on, and later one for your final project.
-Make a new repo from this template for each lab, the same way each time.
-Name it for what it holds: `e190bo-lab-05`, `e190bo-lab-06`, and so on.
+repo template that is used for PSYC 139 Final Project ("VICE")
 
 ## Start here
 
