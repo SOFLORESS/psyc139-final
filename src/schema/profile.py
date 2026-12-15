@@ -32,7 +32,7 @@ All scores are stored normalized to 0.0-1.0.
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Interest(StrEnum):
@@ -269,10 +269,25 @@ class Skills(BaseModel):
     troubleshooting: float = Score
 
 
+SocCode = Field(pattern=r"^\d{2}-\d{4}\.\d{2}$")
+
+
+class RelatedJob(BaseModel):
+    """An occupation that a job's missing data was estimated from."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    soc_code: str = SocCode
+    title: str = Field(min_length=1)
+
+
 class JobTraits(Profile):
     """A job's scores. Same dimensions as Profile, but work values may be
     missing: O*NET 30.2 has none for some newer occupations (e.g. Software
-    Developers). Matching should then use interests and work styles only.
+    Developers). The import then estimates them from O*NET's most related
+    occupations that have values, and lists those in
+    work_values_estimated_from. If none has values either, work values stay
+    missing and matching should use interests and work styles only.
 
     Work context and skills are job-only, and optional for the same reason:
     O*NET has no rating for some occupations. Matching skips a term the job
@@ -280,8 +295,15 @@ class JobTraits(Profile):
     """
 
     work_values: WorkValues | None = None
+    work_values_estimated_from: list[RelatedJob] = []
     work_context: WorkContextScores | None = None
     skills: Skills | None = None
+
+    @model_validator(mode="after")
+    def _estimate_needs_values(self) -> "JobTraits":
+        if self.work_values_estimated_from and self.work_values is None:
+            raise ValueError("work_values_estimated_from needs work_values")
+        return self
 
 
 class JobProfile(BaseModel):
@@ -289,11 +311,34 @@ class JobProfile(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    soc_code: str = Field(pattern=r"^\d{2}-\d{4}\.\d{2}$")
+    soc_code: str = SocCode
     title: str = Field(min_length=1)
     description: str = ""
     tasks: list[str] = []
     profile: JobTraits
+
+    def data_notes(self) -> list[str]:
+        """Plain-text confidence notes for a match: which O*NET data this job
+        lacks or has only as an estimate. Empty when its data is complete."""
+        traits, notes = self.profile, []
+        if traits.work_values is None:
+            notes.append(
+                "No work values data for this job, so values fit is not scored."
+            )
+        elif traits.work_values_estimated_from:
+            names = ", ".join(r.title for r in traits.work_values_estimated_from)
+            notes.append(
+                f"Work values for this job are estimated from related jobs: {names}."
+            )
+        if traits.work_context is None:
+            notes.append(
+                "No work environment data for this job, so environment fit is not scored."
+            )
+        if traits.skills is None:
+            notes.append("No skills data for this job, so skills fit is not scored.")
+        if not self.tasks:
+            notes.append("No task descriptions for this job.")
+        return notes
 
     def embedding_text(self) -> str:
         return job_text(self.title, self.description, self.tasks)

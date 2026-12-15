@@ -6,6 +6,7 @@ from src.embeddings import DIMENSIONS, EmbeddingError, embed, to_pgvector
 from src.schema.profile import (
     ONET_SKILL_NAMES,
     ONET_WORK_CONTEXT_NAMES,
+    JobProfile,
     JobTraits,
     Skills,
     WorkContextScores,
@@ -226,3 +227,109 @@ def test_embed_requires_api_key(monkeypatch):
 
 def test_to_pgvector():
     assert to_pgvector([0.5, 1, -2.0]) == "[0.5,1.0,-2.0]"
+
+
+# --- estimated work values and confidence notes ---
+
+RELATED_HEADER = [
+    "O*NET-SOC Code",
+    "Related O*NET-SOC Code",
+    "Relatedness Tier",
+    "Index",
+]
+
+
+def jobs_with_related(
+    related_rows, values_for=("11-1011.00", "11-1021.00", "13-1111.00")
+):
+    codes = ["15-1252.00", "11-1011.00", "11-1021.00", "13-1111.00", "13-2011.00"]
+    header = "O*NET-SOC Code,Element ID,Element Name,Scale ID,Data Value\r\n"
+    interests = header + "".join(
+        score_file(c, INTERESTS, "OI").split("\r\n", 1)[1] for c in codes
+    )
+    styles = header + "".join(
+        score_file(c, STYLES, "WI", "0.0").split("\r\n", 1)[1] for c in codes
+    )
+    values_header = "\t".join(header.strip().split(",")) + "\r\n"
+    values = values_header + "".join(
+        score_file(c, VALUES, "EX", str(v), delimiter="\t").split("\r\n", 1)[1]
+        for c, v in zip(values_for, ["7.0", "1.0", "4.0"])
+    )
+    return build_jobs(
+        occupations(*codes),
+        interests,
+        styles,
+        values,
+        related=table(RELATED_HEADER, related_rows),
+    )
+
+
+def by_code(jobs):
+    return {j.soc_code: j for j in jobs}
+
+
+def test_missing_work_values_are_averaged_from_related_jobs():
+    jobs, _ = jobs_with_related(
+        [
+            ["15-1252.00", "11-1021.00", "Primary-Short", "2"],
+            ["15-1252.00", "11-1011.00", "Primary-Short", "1"],
+            ["15-1252.00", "13-2011.00", "Primary-Short", "3"],  # no values: skipped
+            ["15-1252.00", "13-1111.00", "Primary-Long", "4"],
+        ]
+    )
+    job = by_code(jobs)["15-1252.00"]
+    assert job.profile.work_values.achievement == pytest.approx((1.0 + 0.0 + 0.5) / 3)
+    assert [r.soc_code for r in job.profile.work_values_estimated_from] == [
+        "11-1011.00",
+        "11-1021.00",
+        "13-1111.00",
+    ]
+    [note] = job.data_notes()[:1]
+    assert "estimated from related jobs: Job 11-1011.00" in note
+
+
+def test_estimate_ignores_supplemental_and_uses_at_most_three():
+    jobs, _ = jobs_with_related(
+        [
+            ["15-1252.00", "11-1011.00", "Supplemental", "1"],
+            ["15-1252.00", "11-1021.00", "Primary-Long", "2"],
+        ]
+    )
+    job = by_code(jobs)["15-1252.00"]
+    assert [r.soc_code for r in job.profile.work_values_estimated_from] == [
+        "11-1021.00"
+    ]
+    assert job.profile.work_values.achievement == 0.0
+
+
+def test_job_without_related_values_keeps_values_missing():
+    jobs, _ = jobs_with_related([["15-1252.00", "13-2011.00", "Primary-Short", "1"]])
+    job = by_code(jobs)["15-1252.00"]
+    assert job.profile.work_values is None
+    assert job.profile.work_values_estimated_from == []
+    assert job.data_notes()[0].startswith("No work values data for this job")
+
+
+def test_measured_work_values_are_not_overwritten():
+    jobs, _ = jobs_with_related([["11-1011.00", "11-1021.00", "Primary-Short", "1"]])
+    job = by_code(jobs)["11-1011.00"]
+    assert job.profile.work_values.achievement == 1.0
+    assert job.profile.work_values_estimated_from == []
+
+
+def test_estimated_from_requires_work_values():
+    data = full_profile()
+    data["work_values"] = None
+    data["work_values_estimated_from"] = [{"soc_code": "11-1011.00", "title": "X"}]
+    with pytest.raises(ValidationError):
+        JobTraits.model_validate(data)
+
+
+def test_data_notes_empty_for_complete_job():
+    data = full_profile()
+    data["work_context"] = {k: 0.5 for k in WorkContextScores.model_fields}
+    data["skills"] = {k: 0.5 for k in Skills.model_fields}
+    job = JobProfile(
+        soc_code=CODE, title="X", tasks=["Do it."], profile=JobTraits(**data)
+    )
+    assert job.data_notes() == []

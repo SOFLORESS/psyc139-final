@@ -15,7 +15,9 @@ Two O*NET releases are combined:
 
 Occupations need interests and work styles to be imported. Work values,
 work context and skills are optional, since O*NET has none for some
-occupations. Task text is stored for embedding (see scripts.embed_jobs).
+occupations. A job without work values gets the average values of its
+most related occupations (O*NET "Related Occupations", Primary tiers) that
+have them, recorded in work_values_estimated_from. Task text is stored for embedding (see scripts.embed_jobs).
 
 The database is chosen only by DATABASE_URL. The import is idempotent: it
 creates the table if needed and upserts by SOC code; it never deletes rows.
@@ -41,6 +43,7 @@ from src.schema.profile import (
     Interests,
     JobProfile,
     JobTraits,
+    RelatedJob,
     Skills,
     WorkContextScores,
     WorkStyles,
@@ -59,6 +62,9 @@ WORK_STYLES_FILE = "work_styles.csv"
 WORK_CONTEXT_FILE = "work_context.csv"
 SKILLS_FILES = ("essential_skills.csv", "transferable_skills.csv")
 TASKS_FILE = "task_statements.csv"
+RELATED_FILE = "related_occupations.csv"
+
+ESTIMATE_FROM = 3  # related occupations averaged to estimate missing work values
 WORK_VALUES_FILE = "Work Values.txt"
 
 CREATE_TABLE = """
@@ -119,6 +125,56 @@ def collect_tasks(rows: Iterable[dict[str, str]]) -> dict[str, list[str]]:
     return {code: core.get(code) or tasks for code, tasks in every.items()}
 
 
+def related_occupations(rows: Iterable[dict[str, str]]) -> dict[str, list[str]]:
+    """Each occupation's Primary related occupations, most related first.
+    Supplemental ones are left out as too loosely related to borrow from."""
+    ranked: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
+    for row in rows:
+        tier = row["Relatedness Tier"]
+        if tier not in ("Primary-Short", "Primary-Long"):
+            continue
+        ranked[row["O*NET-SOC Code"]].append(
+            (tier != "Primary-Short", int(row["Index"]), row["Related O*NET-SOC Code"])
+        )
+    return {code: [c for *_, c in sorted(items)] for code, items in ranked.items()}
+
+
+def estimate_work_values(
+    jobs: list[JobProfile], related: dict[str, list[str]]
+) -> list[JobProfile]:
+    """Fill in missing work values from related jobs with measured values.
+
+    Averages up to ESTIMATE_FROM related occupations, most related first.
+    Only measured values are borrowed, never other estimates.
+    """
+    measured = {j.soc_code: j for j in jobs if j.profile.work_values is not None}
+    out = []
+    for job in jobs:
+        sources = [measured[c] for c in related.get(job.soc_code, []) if c in measured][
+            :ESTIMATE_FROM
+        ]
+        if job.profile.work_values is not None or not sources:
+            out.append(job)
+            continue
+        mean = {
+            dim: sum(getattr(s.profile.work_values, dim) for s in sources)
+            / len(sources)
+            for dim in WorkValues.model_fields
+        }
+        traits = JobTraits.model_validate(
+            {
+                **job.profile.model_dump(),
+                "work_values": WorkValues(**mean).model_dump(),
+                "work_values_estimated_from": [
+                    RelatedJob(soc_code=s.soc_code, title=s.title).model_dump()
+                    for s in sources
+                ],
+            }
+        )
+        out.append(job.model_copy(update={"profile": traits}))
+    return out
+
+
 def build_jobs(
     occupations: str,
     interests: str,
@@ -127,6 +183,7 @@ def build_jobs(
     work_context: str = "",
     skills: Iterable[str] = (),
     tasks: str = "",
+    related: str = "",
 ) -> tuple[list[JobProfile], int]:
     """Build validated job profiles. Returns the jobs and how many were skipped.
 
@@ -191,6 +248,8 @@ def build_jobs(
                 ),
             )
         )
+    if related:
+        jobs = estimate_work_values(jobs, related_occupations(read_rows(related)))
     return jobs, skipped
 
 
@@ -231,6 +290,7 @@ def save(jobs: list[JobProfile], database_url: str) -> None:
 
 def summary(jobs: list[JobProfile], skipped: int) -> str:
     """One line saying how many jobs imported, and which optional data they lack."""
+    estimated = sum(bool(j.profile.work_values_estimated_from) for j in jobs)
     missing = {
         "work values": sum(j.profile.work_values is None for j in jobs),
         "work context": sum(j.profile.work_context is None for j in jobs),
@@ -239,7 +299,8 @@ def summary(jobs: list[JobProfile], skipped: int) -> str:
     }
     lacking = ", ".join(f"{n} without {what}" for what, n in missing.items())
     return (
-        f"Imported {len(jobs)} occupations ({lacking}; "
+        f"Imported {len(jobs)} occupations ({estimated} with estimated work "
+        f"values; {lacking}; "
         f"{skipped} skipped: missing O*NET data)."
     )
 
@@ -272,6 +333,7 @@ def main(argv: list[str] | None = None) -> int:
             WORK_CONTEXT_FILE,
             *SKILLS_FILES,
             TASKS_FILE,
+            RELATED_FILE,
         ),
     )
     value_files = load_files(
@@ -285,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
         work_context=main_files[WORK_CONTEXT_FILE],
         skills=[main_files[f] for f in SKILLS_FILES],
         tasks=main_files[TASKS_FILE],
+        related=main_files[RELATED_FILE],
     )
     save(jobs, database_url)
     print(summary(jobs, skipped))
