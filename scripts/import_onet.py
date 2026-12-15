@@ -3,7 +3,10 @@
 Run from the project root:
 
     python -m scripts.import_onet                  # downloads the O*NET text database
-    python -m scripts.import_onet --source DIR     # uses an already unzipped copy
+    python -m scripts.import_onet --source DIR     # uses an unzipped copy (db_31_0_csv/)
+
+It reads the CSV release (O*NET 31.0 or later), where Work Values were
+replaced by Work Styles.
 
 The database is chosen only by DATABASE_URL. The import is idempotent: it
 creates the table if needed and upserts by SOC code; it never deletes rows.
@@ -22,20 +25,20 @@ from pathlib import Path
 
 from src.schema.profile import (
     ONET_INTEREST_NAMES,
-    ONET_WORK_VALUE_NAMES,
+    ONET_WORK_STYLE_NAMES,
     Interests,
     JobProfile,
     Profile,
-    WorkValues,
+    WorkStyles,
     normalize_onet,
 )
 
 ONET_VERSION = "31_0"
-ONET_URL = "https://www.onetcenter.org/dl_files/database/db_{version}_text.zip"
+ONET_URL = "https://www.onetcenter.org/dl_files/database/db_{version}_csv.zip"
 
-OCCUPATIONS_FILE = "Occupation Data.txt"
-INTERESTS_FILE = "Interests.txt"
-WORK_VALUES_FILE = "Work Values.txt"
+OCCUPATIONS_FILE = "occupation_data.csv"
+INTERESTS_FILE = "career_interest_types.csv"
+WORK_STYLES_FILE = "work_styles.csv"
 
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS occupations (
@@ -57,8 +60,8 @@ SET title = EXCLUDED.title,
 
 
 def read_rows(text: str) -> list[dict[str, str]]:
-    """Parse one O*NET tab-delimited file (with a header row)."""
-    return list(csv.DictReader(io.StringIO(text), delimiter="\t"))
+    """Parse one O*NET CSV file (with a header row)."""
+    return list(csv.DictReader(io.StringIO(text)))
 
 
 def collect_scores(
@@ -73,24 +76,29 @@ def collect_scores(
         if dim is None:
             continue
         scores[row["O*NET-SOC Code"]][dim.value] = normalize_onet(
-            float(row["Data Value"])
+            float(row["Data Value"]), scale_id
         )
     return scores
 
 
 def build_jobs(
-    occupations: str, interests: str, work_values: str
+    occupations: str, interests: str, work_styles: str
 ) -> tuple[list[JobProfile], int]:
     """Build validated job profiles. Returns the jobs and how many were skipped."""
     interest_scores = collect_scores(read_rows(interests), "OI", ONET_INTEREST_NAMES)
-    value_scores = collect_scores(read_rows(work_values), "EX", ONET_WORK_VALUE_NAMES)
+    style_scores = collect_scores(read_rows(work_styles), "WI", ONET_WORK_STYLE_NAMES)
 
     jobs, skipped = [], 0
     for row in read_rows(occupations):
         code = row["O*NET-SOC Code"]
-        i, v = interest_scores.get(code), value_scores.get(code)
-        # O*NET has no interest or value data for some occupations; skip those.
-        if not i or not v or len(i) < 6 or len(v) < 6:
+        i, w = interest_scores.get(code), style_scores.get(code)
+        # O*NET has no interest or work style data for some occupations; skip those.
+        if (
+            not i
+            or not w
+            or len(i) < len(ONET_INTEREST_NAMES)
+            or len(w) < len(ONET_WORK_STYLE_NAMES)
+        ):
             skipped += 1
             continue
         jobs.append(
@@ -98,14 +106,14 @@ def build_jobs(
                 soc_code=code,
                 title=row["Title"],
                 description=row.get("Description", ""),
-                profile=Profile(interests=Interests(**i), work_values=WorkValues(**v)),
+                profile=Profile(interests=Interests(**i), work_styles=WorkStyles(**w)),
             )
         )
     return jobs, skipped
 
 
 def load_source(source: Path | None, version: str) -> dict[str, str]:
-    names = (OCCUPATIONS_FILE, INTERESTS_FILE, WORK_VALUES_FILE)
+    names = (OCCUPATIONS_FILE, INTERESTS_FILE, WORK_STYLES_FILE)
     if source is not None:
         return {n: (source / n).read_text(encoding="utf-8") for n in names}
 
@@ -148,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
 
     files = load_source(args.source, args.version)
     jobs, skipped = build_jobs(
-        files[OCCUPATIONS_FILE], files[INTERESTS_FILE], files[WORK_VALUES_FILE]
+        files[OCCUPATIONS_FILE], files[INTERESTS_FILE], files[WORK_STYLES_FILE]
     )
     save(jobs, database_url)
     print(f"Imported {len(jobs)} occupations ({skipped} skipped: missing O*NET data).")
