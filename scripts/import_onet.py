@@ -2,8 +2,18 @@
 
 Run from the project root:
 
-    python -m scripts.import_onet                  # downloads the O*NET text database
-    python -m scripts.import_onet --source DIR     # uses an already unzipped copy
+    python -m scripts.import_onet           # downloads both O*NET releases
+    python -m scripts.import_onet \\
+        --source DIR --values-source DIR    # uses unzipped copies instead
+
+Two O*NET releases are combined:
+
+* 31.0 (CSV): occupations, interests and work styles.
+* 30.2 (text): work values. O*NET dropped Work Values in 30.3, so 30.2 is the
+  last release that has them.
+
+Occupations need interests and work styles to be imported. Work values are
+optional, since 30.2 has none for some newer occupations.
 
 The database is chosen only by DATABASE_URL. The import is idempotent: it
 creates the table if needed and upserts by SOC code; it never deletes rows.
@@ -22,19 +32,24 @@ from pathlib import Path
 
 from src.schema.profile import (
     ONET_INTEREST_NAMES,
+    ONET_WORK_STYLE_NAMES,
     ONET_WORK_VALUE_NAMES,
     Interests,
     JobProfile,
-    Profile,
+    JobTraits,
+    WorkStyles,
     WorkValues,
     normalize_onet,
 )
 
-ONET_VERSION = "31_0"
-ONET_URL = "https://www.onetcenter.org/dl_files/database/db_{version}_text.zip"
+ONET_URL = "https://www.onetcenter.org/dl_files/database/db_{version}_{fmt}.zip"
 
-OCCUPATIONS_FILE = "Occupation Data.txt"
-INTERESTS_FILE = "Interests.txt"
+MAIN_VERSION = "31_0"  # CSV release: occupations, interests, work styles
+VALUES_VERSION = "30_2"  # text release: the last one with Work Values
+
+OCCUPATIONS_FILE = "occupation_data.csv"
+INTERESTS_FILE = "career_interest_types.csv"
+WORK_STYLES_FILE = "work_styles.csv"
 WORK_VALUES_FILE = "Work Values.txt"
 
 CREATE_TABLE = """
@@ -56,9 +71,9 @@ SET title = EXCLUDED.title,
 """
 
 
-def read_rows(text: str) -> list[dict[str, str]]:
-    """Parse one O*NET tab-delimited file (with a header row)."""
-    return list(csv.DictReader(io.StringIO(text), delimiter="\t"))
+def read_rows(text: str, delimiter: str = ",") -> list[dict[str, str]]:
+    """Parse one O*NET file with a header row (CSV, or tab-delimited text)."""
+    return list(csv.DictReader(io.StringIO(text), delimiter=delimiter))
 
 
 def collect_scores(
@@ -73,24 +88,38 @@ def collect_scores(
         if dim is None:
             continue
         scores[row["O*NET-SOC Code"]][dim.value] = normalize_onet(
-            float(row["Data Value"])
+            float(row["Data Value"]), scale_id
         )
     return scores
 
 
 def build_jobs(
-    occupations: str, interests: str, work_values: str
+    occupations: str, interests: str, work_styles: str, work_values: str
 ) -> tuple[list[JobProfile], int]:
-    """Build validated job profiles. Returns the jobs and how many were skipped."""
+    """Build validated job profiles. Returns the jobs and how many were skipped.
+
+    occupations, interests and work_styles are CSV (31.0); work_values is
+    tab-delimited text (30.2).
+    """
     interest_scores = collect_scores(read_rows(interests), "OI", ONET_INTEREST_NAMES)
-    value_scores = collect_scores(read_rows(work_values), "EX", ONET_WORK_VALUE_NAMES)
+    style_scores = collect_scores(read_rows(work_styles), "WI", ONET_WORK_STYLE_NAMES)
+    value_scores = collect_scores(
+        read_rows(work_values, delimiter="\t"), "EX", ONET_WORK_VALUE_NAMES
+    )
+
+    def complete(scores: dict[str, float] | None, names: dict) -> bool:
+        return scores is not None and len(scores) == len(names)
 
     jobs, skipped = [], 0
     for row in read_rows(occupations):
         code = row["O*NET-SOC Code"]
-        i, v = interest_scores.get(code), value_scores.get(code)
-        # O*NET has no interest or value data for some occupations; skip those.
-        if not i or not v or len(i) < 6 or len(v) < 6:
+        i = interest_scores.get(code)
+        v = value_scores.get(code)
+        w = style_scores.get(code)
+        # Some occupations lack interest or style data; skip those.
+        if not (
+            complete(i, ONET_INTEREST_NAMES) and complete(w, ONET_WORK_STYLE_NAMES)
+        ):
             skipped += 1
             continue
         jobs.append(
@@ -98,18 +127,26 @@ def build_jobs(
                 soc_code=code,
                 title=row["Title"],
                 description=row.get("Description", ""),
-                profile=Profile(interests=Interests(**i), work_values=WorkValues(**v)),
+                profile=JobTraits(
+                    interests=Interests(**i),
+                    work_values=(
+                        WorkValues(**v) if complete(v, ONET_WORK_VALUE_NAMES) else None
+                    ),
+                    work_styles=WorkStyles(**w),
+                ),
             )
         )
     return jobs, skipped
 
 
-def load_source(source: Path | None, version: str) -> dict[str, str]:
-    names = (OCCUPATIONS_FILE, INTERESTS_FILE, WORK_VALUES_FILE)
+def load_files(
+    source: Path | None, version: str, fmt: str, names: Iterable[str]
+) -> dict[str, str]:
+    """Read files from an unzipped release, or download the release zip."""
     if source is not None:
         return {n: (source / n).read_text(encoding="utf-8") for n in names}
 
-    url = ONET_URL.format(version=version)
+    url = ONET_URL.format(version=version, fmt=fmt)
     print(f"Downloading {url}")
     with urllib.request.urlopen(url) as resp:
         archive = zipfile.ZipFile(io.BytesIO(resp.read()))
@@ -134,10 +171,12 @@ def save(jobs: list[JobProfile], database_url: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--source", type=Path, help="directory of unzipped O*NET text files"
+        "--source", type=Path, help=f"unzipped db_{MAIN_VERSION}_csv directory"
     )
     parser.add_argument(
-        "--version", default=ONET_VERSION, help="O*NET release, e.g. 31_0"
+        "--values-source",
+        type=Path,
+        help=f"unzipped db_{VALUES_VERSION}_text directory (for Work Values)",
     )
     args = parser.parse_args(argv)
 
@@ -146,12 +185,27 @@ def main(argv: list[str] | None = None) -> int:
         print("DATABASE_URL is not set.", file=sys.stderr)
         return 1
 
-    files = load_source(args.source, args.version)
+    main_files = load_files(
+        args.source,
+        MAIN_VERSION,
+        "csv",
+        (OCCUPATIONS_FILE, INTERESTS_FILE, WORK_STYLES_FILE),
+    )
+    value_files = load_files(
+        args.values_source, VALUES_VERSION, "text", (WORK_VALUES_FILE,)
+    )
     jobs, skipped = build_jobs(
-        files[OCCUPATIONS_FILE], files[INTERESTS_FILE], files[WORK_VALUES_FILE]
+        main_files[OCCUPATIONS_FILE],
+        main_files[INTERESTS_FILE],
+        main_files[WORK_STYLES_FILE],
+        value_files[WORK_VALUES_FILE],
     )
     save(jobs, database_url)
-    print(f"Imported {len(jobs)} occupations ({skipped} skipped: missing O*NET data).")
+    no_values = sum(j.profile.work_values is None for j in jobs)
+    print(
+        f"Imported {len(jobs)} occupations ({no_values} without work values; "
+        f"{skipped} skipped: missing O*NET data)."
+    )
     return 0
 
 

@@ -12,7 +12,7 @@ VICE is a career path optimizer for undergraduates. Students answer assessment q
 ## Commands (from project root)
 * Run the app: uvicorn src.main:app --reload
 * Run the tests: pytest tests/ -v (start the server only for integration tests)
-* Import O*NET: python -m scripts.import_onet (needs DATABASE_URL; --source DIR to use an unzipped copy)
+* Import O*NET: python -m scripts.import_onet (needs DATABASE_URL; combines O*NET 31.0 with 30.2 work values; --source and --values-source for unzipped copies)
 * Docker: docker compose up --build
 * Production tests: only with explicit approval; use API_URL; never modify or delete production data.
 
