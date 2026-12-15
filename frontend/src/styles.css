@@ -366,3 +366,79 @@ input[type="number"] {
     grid-template-columns: 1fr;
   }
 }
+
+/* Networking */
+.school {
+  margin-bottom: 1rem;
+  max-width: 24rem;
+}
+
+.school label {
+  display: block;
+  font-size: 0.9rem;
+  margin-bottom: 0.25rem;
+}
+
+input[type="text"] {
+  font: inherit;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.connect {
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+}
+
+.connect h4 {
+  margin: 0.25rem 0;
+}
+
+.connect textarea {
+  margin-top: 0.5rem;
+}
+
+a.button {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.draft {
+  margin-top: 0.75rem;
+}
+
+.draft label {
+  display: block;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.workers {
+  margin: 0.25rem 0;
+  color: var(--muted);
+}
+
+.rank {
+  margin: 0.25rem 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tag {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8rem;
+}

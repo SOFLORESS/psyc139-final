@@ -124,7 +124,9 @@ Response `200`:
       "notes": ["Plain-text notes on missing or estimated data"],
       "description": "...",
       "median_wage": 58000,
-      "hourly_median_wage": 27.9
+      "hourly_median_wage": 27.9,
+      "employment": 350000,
+      "fit_rank": 1
     }
   ],
   "filtered_out": 12,
@@ -135,6 +137,25 @@ Response `200`:
 Best match first. A term is null when it was not scored for that job (no
 data, or no student preference). `filtered_out` counts jobs removed by a
 deal-breaker or the salary floor. Wages are null when BLS has none.
+`employment` is the number of US workers in the job (BLS OEWS), or null when
+BLS has no count of its own for it (none, or only for a broader BLS group).
+`fit_rank` is the job's place in the student's full fit ranking (1 = best
+fit among the jobs that passed the filters).
+
+## POST /api/gems
+
+Hidden gems: strong fits that few people work in. A second view of the same
+ranking as `/api/matches` (same scores, deal-breakers and salary floor).
+
+Request: `{"profile": StudentProfile, "top_n": 20, "pool": 100}`. `top_n`
+is 1 to 100 (default 20); `pool` is 1 to 1000 (default 100).
+
+Response `200`: the same shape as `/api/matches`. `matches` are taken from
+the student's `pool` best matches, leaving out jobs whose `employment` is
+null, and sorted by `employment`, fewest workers first (ties: better fit
+first). So these are the rarest jobs among the student's strong fits, not
+the best fits among rare jobs; `fit_rank` shows where each sits in the fit
+ranking.
 
 ## POST /api/explanations
 
@@ -156,6 +177,107 @@ At most 3 strengths and 3 concerns. Each names a term that was scored for
 this job. Claude sees only the scores, never the student's written answers.
 Unknown SOC code or filtered-out job: 404. Claude not configured: 503.
 Unusable reply: 502.
+
+## POST /api/outreach
+
+Drafts two coffee-chat messages the student can send to someone who works
+in a matched job: a LinkedIn connection-request note (free accounts cannot
+message people they are not connected to) and a longer message for email,
+an alumni network, or LinkedIn once the person accepts. The student edits
+and sends them themselves.
+
+Request:
+
+```json
+{
+  "profile": "StudentProfile",
+  "soc_code": "21-1021.00",
+  "school": "Harvey Mudd College",
+  "explanation": "an Explanation from /api/explanations for the same job"
+}
+```
+
+`school` (up to 100 characters) and `explanation` are optional. An
+explanation for a different SOC code: 422.
+
+Response `200`:
+
+```json
+{
+  "soc_code": "21-1021.00",
+  "title": "Child, Family, and School Social Workers",
+  "connection_note": "Hi [Name], ...",
+  "message": "Hi [Name], ..."
+}
+```
+
+Both are plain text. `connection_note` is at most 200 characters (LinkedIn's
+limit for free accounts); `message` is at most 1500. Anything Claude does not
+know (names, personal details) is a `[bracketed placeholder]`. Claude sees
+the same scores as for explanations, plus the school and explanation if
+given; never the student's written answers. Errors are the same as for
+`/api/explanations`.
+
+Finding people is not an API call: the app links to LinkedIn's own people
+search for the job title (and the school, if given). VICE never looks up,
+stores or sends anyone's data.
+
+## POST /api/associations
+
+Claude suggests professional associations for one job, as a way to meet
+people in the field.
+
+Request: `{"soc_code": "21-1021.00"}`.
+
+Response `200`:
+
+```json
+{
+  "soc_code": "21-1021.00",
+  "title": "Child, Family, and School Social Workers",
+  "associations": [
+    {"name": "National Association of Social Workers", "why": "One sentence."}
+  ]
+}
+```
+
+One to 3 associations, no duplicate names. Each has a `name` (up to 150
+characters) and a `why` (up to 300); there are no URLs. These are AI
+suggestions: the app labels them so, links each name to a web search, and
+links to CareerOneStop's association finder as a verified source. Claude
+sees only the job's title, description and tasks. Unknown SOC code: 404.
+Claude not configured: 503. Unusable reply: 502.
+
+## POST /api/places
+
+Unexpected places: real employers or settings where people do this job that
+a student might not expect, found by Claude with Anthropic's web search
+tool. Runs only when the student asks, since each search costs money.
+
+Request: `{"soc_code": "21-1021.00"}`.
+
+Response `200`:
+
+```json
+{
+  "soc_code": "21-1021.00",
+  "title": "Child, Family, and School Social Workers",
+  "places": [
+    {
+      "name": "Employer or setting",
+      "what": "One sentence on the job there.",
+      "source_url": "https://...",
+      "source_title": "The page's title"
+    }
+  ]
+}
+```
+
+Zero to 4 places, no duplicate names. Every `source_url` is a page that
+came back from Claude's web search for this request; places citing any
+other URL are dropped. Claude sees only the job's title, description and
+tasks. Unknown SOC code: 404. Claude not configured: 503. Unusable reply,
+or a search that does not finish: 502.
 
 ## GET /
 
