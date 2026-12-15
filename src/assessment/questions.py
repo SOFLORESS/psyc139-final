@@ -1,19 +1,21 @@
 """The VICE assessment: Likert items and open-ended prompts.
 
-DRAFT ITEMS. These are VICE's own wording, written for this project, not
-copied from any published instrument. They follow the structure of:
+Interests: the 60 items of the O*NET Interest Profiler Short Form,
+verbatim (10 activities per RIASEC type), rated from dislike to like.
 
-* Interests: the O*NET Interest Profiler (activity statements rated from
-  dislike to like, scored per RIASEC type). 5 items per type.
+DRAFT ITEMS for the rest. These are VICE's own wording, written for this
+project, not copied from any published instrument. They follow the
+structure of:
+
 * Work values: the Theory of Work Adjustment's 21 needs (as in the
   Minnesota Importance Questionnaire and the O*NET Work Importance
   Profiler), each rated for importance and grouped into O*NET's 6 work
   values.
 * Work styles: O*NET's 21 work styles, one self-description item each.
 
-They have not been validated. To use an official short form instead (e.g.
-the O*NET Interest Profiler Short Form, under its license), replace the
-items for that construct; the scoring stays the same.
+The draft items have not been validated. To use an official form for
+another construct, replace that construct's items; the scoring stays the
+same.
 
 Every Likert item is answered 1-5. A dimension's score is the mean of its
 items mapped to 0-1: (mean - 1) / 4.
@@ -102,40 +104,75 @@ def _items(
 
 
 I = Interest
+# O*NET Interest Profiler Short Form (v1), 60 items, verbatim and in the
+# form's order. Source: National Center for O*NET Development, sponsored by
+# the U.S. Department of Labor, Employment & Training Administration.
+# The paper form is a checklist; VICE rates each activity on the 5-point
+# like/dislike scale used by the online O*NET Interest Profiler.
 INTEREST_ITEMS = _items(
     Construct.INTERESTS,
     "int",
     [
-        (I.REALISTIC, "Build or repair things with your hands or tools"),
-        (I.REALISTIC, "Work outdoors, for example with plants, animals or land"),
-        (I.REALISTIC, "Operate machines, vehicles or equipment"),
-        (I.REALISTIC, "Assemble or install equipment or furniture"),
-        (I.REALISTIC, "Do physical, hands-on work you can see the results of"),
-        (I.INVESTIGATIVE, "Run experiments to test an idea"),
-        (I.INVESTIGATIVE, "Analyze data to figure out why something happens"),
-        (I.INVESTIGATIVE, "Study how living things or the human body work"),
-        (I.INVESTIGATIVE, "Solve a hard math or logic problem"),
-        (I.INVESTIGATIVE, "Read research to understand a scientific question"),
-        (I.ARTISTIC, "Write stories, articles or scripts"),
-        (I.ARTISTIC, "Design graphics, websites or products"),
-        (I.ARTISTIC, "Perform music, theater or dance"),
-        (I.ARTISTIC, "Draw, paint, photograph or film"),
-        (I.ARTISTIC, "Come up with original ideas for a creative project"),
-        (I.SOCIAL, "Teach or tutor someone"),
-        (I.SOCIAL, "Help people work through a personal problem"),
-        (I.SOCIAL, "Care for people who are sick or need support"),
-        (I.SOCIAL, "Lead activities for a group, such as a club or camp"),
-        (I.SOCIAL, "Volunteer to improve your community"),
-        (I.ENTERPRISING, "Start and run your own business or project"),
-        (I.ENTERPRISING, "Persuade people to buy something or back an idea"),
-        (I.ENTERPRISING, "Lead a team toward a goal"),
-        (I.ENTERPRISING, "Negotiate a deal or contract"),
-        (I.ENTERPRISING, "Pitch a plan to people who make decisions"),
-        (I.CONVENTIONAL, "Keep detailed records organized"),
-        (I.CONVENTIONAL, "Manage a budget or track spending"),
-        (I.CONVENTIONAL, "Check documents or data for errors"),
-        (I.CONVENTIONAL, "Follow a clear procedure to get a task done"),
-        (I.CONVENTIONAL, "Set up a schedule or system so things run smoothly"),
+        (I.REALISTIC, "Build kitchen cabinets"),
+        (I.REALISTIC, "Lay brick or tile"),
+        (I.REALISTIC, "Repair household appliances"),
+        (I.REALISTIC, "Raise fish in a fish hatchery"),
+        (I.REALISTIC, "Assemble electronic parts"),
+        (I.REALISTIC, "Drive a truck to deliver packages to offices and homes"),
+        (I.REALISTIC, "Test the quality of parts before shipment"),
+        (I.REALISTIC, "Repair and install locks"),
+        (I.REALISTIC, "Set up and operate machines to make products"),
+        (I.REALISTIC, "Put out forest fires"),
+        (I.INVESTIGATIVE, "Develop a new medicine"),
+        (I.INVESTIGATIVE, "Study ways to reduce water pollution"),
+        (I.INVESTIGATIVE, "Conduct chemical experiments"),
+        (I.INVESTIGATIVE, "Study the movement of planets"),
+        (I.INVESTIGATIVE, "Examine blood samples using a microscope"),
+        (I.INVESTIGATIVE, "Investigate the cause of a fire"),
+        (I.INVESTIGATIVE, "Develop a way to better predict the weather"),
+        (I.INVESTIGATIVE, "Work in a biology lab"),
+        (I.INVESTIGATIVE, "Invent a replacement for sugar"),
+        (I.INVESTIGATIVE, "Do laboratory tests to identify diseases"),
+        (I.ARTISTIC, "Write books or plays"),
+        (I.ARTISTIC, "Play a musical instrument"),
+        (I.ARTISTIC, "Compose or arrange music"),
+        (I.ARTISTIC, "Draw pictures"),
+        (I.ARTISTIC, "Create special effects for movies"),
+        (I.ARTISTIC, "Paint sets for plays"),
+        (I.ARTISTIC, "Write scripts for movies or television shows"),
+        (I.ARTISTIC, "Perform jazz or tap dance"),
+        (I.ARTISTIC, "Sing in a band"),
+        (I.ARTISTIC, "Edit movies"),
+        (I.SOCIAL, "Teach an individual an exercise routine"),
+        (I.SOCIAL, "Help people with personal or emotional problems"),
+        (I.SOCIAL, "Give career guidance to people"),
+        (I.SOCIAL, "Perform rehabilitation therapy"),
+        (I.SOCIAL, "Do volunteer work at a non-profit organization"),
+        (I.SOCIAL, "Teach children how to play sports"),
+        (I.SOCIAL, "Teach sign language to people who are deaf or hard of hearing"),
+        (I.SOCIAL, "Help conduct a group therapy session"),
+        (I.SOCIAL, "Take care of children at a day-care center"),
+        (I.SOCIAL, "Teach a high-school class"),
+        (I.ENTERPRISING, "Buy and sell stocks and bonds"),
+        (I.ENTERPRISING, "Manage a retail store"),
+        (I.ENTERPRISING, "Operate a beauty salon or barber shop"),
+        (I.ENTERPRISING, "Manage a department within a large company"),
+        (I.ENTERPRISING, "Start your own business"),
+        (I.ENTERPRISING, "Negotiate business contracts"),
+        (I.ENTERPRISING, "Represent a client in a lawsuit"),
+        (I.ENTERPRISING, "Market a new line of clothing"),
+        (I.ENTERPRISING, "Sell merchandise at a department store"),
+        (I.ENTERPRISING, "Manage a clothing store"),
+        (I.CONVENTIONAL, "Develop a spreadsheet using computer software"),
+        (I.CONVENTIONAL, "Proofread records or forms"),
+        (I.CONVENTIONAL, "Install software across computers on a large network"),
+        (I.CONVENTIONAL, "Operate a calculator"),
+        (I.CONVENTIONAL, "Keep shipping and receiving records"),
+        (I.CONVENTIONAL, "Calculate the wages of employees"),
+        (I.CONVENTIONAL, "Inventory supplies using a hand-held computer"),
+        (I.CONVENTIONAL, "Record rent payments"),
+        (I.CONVENTIONAL, "Keep inventory records"),
+        (I.CONVENTIONAL, "Stamp, sort, and distribute mail for an organization"),
     ],
 )
 

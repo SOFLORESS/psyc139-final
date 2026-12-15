@@ -94,7 +94,7 @@ def test_items_cover_every_dimension_once_per_construct():
         (WORK_STYLE_ITEMS, WorkStyles),
     ]:
         assert {i.dimension for i in items} == set(model.model_fields)
-    assert len(INTEREST_ITEMS) == 30 and len(WORK_VALUE_ITEMS) == 21
+    assert len(INTEREST_ITEMS) == 60 and len(WORK_VALUE_ITEMS) == 21
     assert len(ITEMS_BY_ID) == len(LIKERT_ITEMS)  # ids are unique
 
 
