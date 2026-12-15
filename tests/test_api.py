@@ -307,10 +307,6 @@ def test_explanation_sends_scores_not_written_answers():
             {**EXPLANATION, "strengths": EXPLANATION["strengths"] * (MAX_POINTS + 1)},
             "end_turn",
         ),
-        (  # environment was not scored: the student gave no work context
-            {**EXPLANATION, "strengths": [{"term": "environment", "text": "Indoors."}]},
-            "end_turn",
-        ),
         ({**EXPLANATION, "concerns": [{"term": "pay", "text": "Low."}]}, "end_turn"),
     ],
 )
@@ -320,6 +316,35 @@ def test_unusable_explanation_is_502(client, reply, stop_reason):
         "/api/explanations", json={"profile": profile(), "soc_code": "21-1021.00"}
     )
     assert r.status_code == 502
+
+
+def test_explanation_drops_points_about_unscored_terms(client):
+    # environment and calling are not scored: no work context, no calling answer
+    fake = use_claude(
+        {
+            **EXPLANATION,
+            "strengths": [
+                {"term": "environment", "text": "Indoors."},
+                *EXPLANATION["strengths"],
+            ],
+            "concerns": [{"term": "calling", "text": "No calling data."}],
+        }
+    )
+    r = client.post(
+        "/api/explanations", json={"profile": profile(), "soc_code": "21-1021.00"}
+    )
+    assert r.status_code == 200
+    assert r.json()["strengths"] == EXPLANATION["strengths"]
+    assert r.json()["concerns"] == []
+    # Claude is told which terms were scored, and the schema allows only those.
+    call = fake.calls[0]
+    sent = json.loads(call["messages"][0]["content"])
+    allowed = call["output_config"]["format"]["schema"]["properties"]["strengths"]
+    assert set(allowed["items"]["properties"]["term"]["enum"]) == set(
+        sent["match"]["scored_terms"]
+    )
+    assert "environment" not in sent["match"]["scored_terms"]
+    assert "calling" not in sent["match"]["scored_terms"]
 
 
 def test_explanation_errors(client):

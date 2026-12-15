@@ -114,7 +114,11 @@ export default function App() {
       />
     );
   } else if (page === "results" && profile) {
-    body = <Results profile={profile} onBack={() => setPage("review")} />;
+    body = <Results
+        profile={profile}
+        warnings={draft?.warnings ?? []}
+        onBack={() => setPage("review")}
+      />;
   } else {
     const current = steps[Math.min(step, steps.length - 1)];
     const isLast = step >= steps.length - 1;

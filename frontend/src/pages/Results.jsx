@@ -3,7 +3,7 @@ import { explainMatch, getMatches } from "../api.js";
 import { TERM_LABELS, dollars, percent } from "../labels.js";
 
 // Ranked matches. Each one can be explained by Claude on request.
-export default function Results({ profile, onBack }) {
+export default function Results({ profile, warnings, onBack }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
@@ -24,6 +24,21 @@ export default function Results({ profile, onBack }) {
     <section>
       <h2>Your matches</h2>
       <button onClick={onBack}>Change my profile</button>
+      {profile.calling_embedding == null && (
+        <div className="warnings">
+          <p>
+            <strong>Calling</strong> is not scored for any job, because your
+            answer about what draws you was blank or could not be processed.
+          </p>
+          {warnings.length > 0 && (
+            <ul>
+              {warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
       {!result && !error && <p>Finding your matches...</p>}
       {result && (
