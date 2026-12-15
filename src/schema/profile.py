@@ -3,11 +3,18 @@
 Every student answer and every O*NET occupation is scored on the same
 dimensions, so a student profile and a job profile can be compared directly.
 
-Dimensions come from two O*NET content areas:
+Dimensions come from three O*NET content areas, which together cover both
+sides of person-environment fit:
 
-* Interests: the six RIASEC types (O*NET "Interests", scale OI, 1-7).
-* Work styles: the 21 O*NET work styles (O*NET "Work Styles", scale WI, -3 to 3).
-  O*NET 31.0 replaced the older Work Values with these.
+* Interests: the six RIASEC types (O*NET 31.0 "Career Interest Types",
+  scale OI, 1-7).
+* Work values: the six O*NET work values (O*NET 30.2 "Work Values", scale EX,
+  1-7). These are the needs-supplies side: what the job gives the person.
+  O*NET dropped Work Values in 30.3, so they come from 30.2, the last release
+  that had them.
+* Work styles: the 21 O*NET work styles (O*NET 31.0 "Work Styles", scale WI,
+  -3 to 3). These are the demands-abilities side: what the job asks of the
+  person.
 
 All scores are stored normalized to 0.0-1.0.
 """
@@ -24,6 +31,15 @@ class Interest(StrEnum):
     SOCIAL = "social"
     ENTERPRISING = "enterprising"
     CONVENTIONAL = "conventional"
+
+
+class WorkValue(StrEnum):
+    ACHIEVEMENT = "achievement"
+    WORKING_CONDITIONS = "working_conditions"
+    RECOGNITION = "recognition"
+    RELATIONSHIPS = "relationships"
+    SUPPORT = "support"
+    INDEPENDENCE = "independence"
 
 
 class WorkStyle(StrEnum):
@@ -64,6 +80,17 @@ class Interests(BaseModel):
     conventional: float = Score
 
 
+class WorkValues(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    achievement: float = Score
+    working_conditions: float = Score
+    recognition: float = Score
+    relationships: float = Score
+    support: float = Score
+    independence: float = Score
+
+
 class WorkStyles(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -96,6 +123,7 @@ class Profile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     interests: Interests
+    work_values: WorkValues
     work_styles: WorkStyles
 
 
@@ -112,6 +140,14 @@ class JobProfile(BaseModel):
 
 # O*NET element names, as they appear in the database files, mapped to our keys.
 ONET_INTEREST_NAMES: dict[str, Interest] = {i.value.title(): i for i in Interest}
+ONET_WORK_VALUE_NAMES: dict[str, WorkValue] = {
+    "Achievement": WorkValue.ACHIEVEMENT,
+    "Working Conditions": WorkValue.WORKING_CONDITIONS,
+    "Recognition": WorkValue.RECOGNITION,
+    "Relationships": WorkValue.RELATIONSHIPS,
+    "Support": WorkValue.SUPPORT,
+    "Independence": WorkValue.INDEPENDENCE,
+}
 ONET_WORK_STYLE_NAMES: dict[str, WorkStyle] = {
     "Achievement Orientation": WorkStyle.ACHIEVEMENT_ORIENTATION,
     "Adaptability": WorkStyle.ADAPTABILITY,
@@ -139,6 +175,7 @@ ONET_WORK_STYLE_NAMES: dict[str, WorkStyle] = {
 # Ranges of the O*NET scales we use, from scales_reference.csv.
 ONET_SCALES: dict[str, tuple[float, float]] = {
     "OI": (1.0, 7.0),  # Occupational Interests
+    "EX": (1.0, 7.0),  # Work Values Extent
     "WI": (-3.0, 3.0),  # Work Styles Impact
 }
 
