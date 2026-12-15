@@ -8,12 +8,16 @@ Run from the project root:
 
 Two O*NET releases are combined:
 
-* 31.0 (CSV): occupations, interests and work styles.
+* 31.0 (CSV): occupations, interests, work styles, work context, skills and
+  task statements.
 * 30.2 (text): work values. O*NET dropped Work Values in 30.3, so 30.2 is the
   last release that has them.
 
-Occupations need interests and work styles to be imported. Work values are
-optional, since 30.2 has none for some newer occupations.
+Occupations need interests and work styles to be imported. Work values,
+work context and skills are optional, since O*NET has none for some
+occupations. A job without work values gets the average values of its
+most related occupations (O*NET "Related Occupations", Primary tiers) that
+have them, recorded in work_values_estimated_from. Task text is stored for embedding (see scripts.embed_jobs).
 
 The database is chosen only by DATABASE_URL. The import is idempotent: it
 creates the table if needed and upserts by SOC code; it never deletes rows.
@@ -32,11 +36,16 @@ from pathlib import Path
 
 from src.schema.profile import (
     ONET_INTEREST_NAMES,
+    ONET_SKILL_NAMES,
+    ONET_WORK_CONTEXT_NAMES,
     ONET_WORK_STYLE_NAMES,
     ONET_WORK_VALUE_NAMES,
     Interests,
     JobProfile,
     JobTraits,
+    RelatedJob,
+    Skills,
+    WorkContextScores,
     WorkStyles,
     WorkValues,
     normalize_onet,
@@ -44,12 +53,18 @@ from src.schema.profile import (
 
 ONET_URL = "https://www.onetcenter.org/dl_files/database/db_{version}_{fmt}.zip"
 
-MAIN_VERSION = "31_0"  # CSV release: occupations, interests, work styles
+MAIN_VERSION = "31_0"  # CSV release: everything except work values
 VALUES_VERSION = "30_2"  # text release: the last one with Work Values
 
 OCCUPATIONS_FILE = "occupation_data.csv"
 INTERESTS_FILE = "career_interest_types.csv"
 WORK_STYLES_FILE = "work_styles.csv"
+WORK_CONTEXT_FILE = "work_context.csv"
+SKILLS_FILES = ("essential_skills.csv", "transferable_skills.csv")
+TASKS_FILE = "task_statements.csv"
+RELATED_FILE = "related_occupations.csv"
+
+ESTIMATE_FROM = 3  # related occupations averaged to estimate missing work values
 WORK_VALUES_FILE = "Work Values.txt"
 
 CREATE_TABLE = """
@@ -58,16 +73,18 @@ CREATE TABLE IF NOT EXISTS occupations (
     title       TEXT NOT NULL,
     description TEXT NOT NULL,
     profile     JSONB NOT NULL
-)
+);
+ALTER TABLE occupations ADD COLUMN IF NOT EXISTS tasks TEXT[] NOT NULL DEFAULT '{}'
 """
 
 UPSERT = """
-INSERT INTO occupations (soc_code, title, description, profile)
-VALUES (%s, %s, %s, %s)
+INSERT INTO occupations (soc_code, title, description, profile, tasks)
+VALUES (%s, %s, %s, %s, %s)
 ON CONFLICT (soc_code) DO UPDATE
 SET title = EXCLUDED.title,
     description = EXCLUDED.description,
-    profile = EXCLUDED.profile
+    profile = EXCLUDED.profile,
+    tasks = EXCLUDED.tasks
 """
 
 
@@ -93,19 +110,105 @@ def collect_scores(
     return scores
 
 
+def collect_tasks(rows: Iterable[dict[str, str]]) -> dict[str, list[str]]:
+    """Each occupation's task statements: its Core tasks, or all of its tasks
+    when O*NET marks none as Core."""
+    core: dict[str, list[str]] = defaultdict(list)
+    every: dict[str, list[str]] = defaultdict(list)
+    for row in rows:
+        code, task = row["O*NET-SOC Code"], row["Task"].strip()
+        if not task:
+            continue
+        every[code].append(task)
+        if row.get("Task Type") == "Core":
+            core[code].append(task)
+    return {code: core.get(code) or tasks for code, tasks in every.items()}
+
+
+def related_occupations(rows: Iterable[dict[str, str]]) -> dict[str, list[str]]:
+    """Each occupation's Primary related occupations, most related first.
+    Supplemental ones are left out as too loosely related to borrow from."""
+    ranked: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
+    for row in rows:
+        tier = row["Relatedness Tier"]
+        if tier not in ("Primary-Short", "Primary-Long"):
+            continue
+        ranked[row["O*NET-SOC Code"]].append(
+            (tier != "Primary-Short", int(row["Index"]), row["Related O*NET-SOC Code"])
+        )
+    return {code: [c for *_, c in sorted(items)] for code, items in ranked.items()}
+
+
+def estimate_work_values(
+    jobs: list[JobProfile], related: dict[str, list[str]]
+) -> list[JobProfile]:
+    """Fill in missing work values from related jobs with measured values.
+
+    Averages up to ESTIMATE_FROM related occupations, most related first.
+    Only measured values are borrowed, never other estimates.
+    """
+    measured = {j.soc_code: j for j in jobs if j.profile.work_values is not None}
+    out = []
+    for job in jobs:
+        sources = [measured[c] for c in related.get(job.soc_code, []) if c in measured][
+            :ESTIMATE_FROM
+        ]
+        if job.profile.work_values is not None or not sources:
+            out.append(job)
+            continue
+        mean = {
+            dim: sum(getattr(s.profile.work_values, dim) for s in sources)
+            / len(sources)
+            for dim in WorkValues.model_fields
+        }
+        traits = JobTraits.model_validate(
+            {
+                **job.profile.model_dump(),
+                "work_values": WorkValues(**mean).model_dump(),
+                "work_values_estimated_from": [
+                    RelatedJob(soc_code=s.soc_code, title=s.title).model_dump()
+                    for s in sources
+                ],
+            }
+        )
+        out.append(job.model_copy(update={"profile": traits}))
+    return out
+
+
 def build_jobs(
-    occupations: str, interests: str, work_styles: str, work_values: str
+    occupations: str,
+    interests: str,
+    work_styles: str,
+    work_values: str,
+    work_context: str = "",
+    skills: Iterable[str] = (),
+    tasks: str = "",
+    related: str = "",
 ) -> tuple[list[JobProfile], int]:
     """Build validated job profiles. Returns the jobs and how many were skipped.
 
-    occupations, interests and work_styles are CSV (31.0); work_values is
-    tab-delimited text (30.2).
+    work_values is tab-delimited text (30.2); every other file is CSV (31.0).
+    skills is the text of each skills file (essential and transferable).
     """
     interest_scores = collect_scores(read_rows(interests), "OI", ONET_INTEREST_NAMES)
     style_scores = collect_scores(read_rows(work_styles), "WI", ONET_WORK_STYLE_NAMES)
     value_scores = collect_scores(
         read_rows(work_values, delimiter="\t"), "EX", ONET_WORK_VALUE_NAMES
     )
+    context_rows = read_rows(work_context) if work_context else []
+    context_scores = collect_scores(context_rows, "CX", ONET_WORK_CONTEXT_NAMES)
+    # The work week is the one item rated on scale CT instead of CX.
+    for code, week in collect_scores(
+        context_rows, "CT", ONET_WORK_CONTEXT_NAMES
+    ).items():
+        context_scores[code].update(week)
+    skill_scores: dict[str, dict[str, float]] = defaultdict(dict)
+    for text in skills:
+        for code, scores in collect_scores(
+            read_rows(text), "IM", ONET_SKILL_NAMES
+        ).items():
+            skill_scores[code].update(scores)
+    task_text = collect_tasks(read_rows(tasks)) if tasks else {}
 
     def complete(scores: dict[str, float] | None, names: dict) -> bool:
         return scores is not None and len(scores) == len(names)
@@ -116,6 +219,8 @@ def build_jobs(
         i = interest_scores.get(code)
         v = value_scores.get(code)
         w = style_scores.get(code)
+        c = context_scores.get(code)
+        s = skill_scores.get(code)
         # Some occupations lack interest or style data; skip those.
         if not (
             complete(i, ONET_INTEREST_NAMES) and complete(w, ONET_WORK_STYLE_NAMES)
@@ -127,15 +232,24 @@ def build_jobs(
                 soc_code=code,
                 title=row["Title"],
                 description=row.get("Description", ""),
+                tasks=task_text.get(code, []),
                 profile=JobTraits(
                     interests=Interests(**i),
                     work_values=(
                         WorkValues(**v) if complete(v, ONET_WORK_VALUE_NAMES) else None
                     ),
                     work_styles=WorkStyles(**w),
+                    work_context=(
+                        WorkContextScores(**c)
+                        if complete(c, ONET_WORK_CONTEXT_NAMES)
+                        else None
+                    ),
+                    skills=Skills(**s) if complete(s, ONET_SKILL_NAMES) else None,
                 ),
             )
         )
+    if related:
+        jobs = estimate_work_values(jobs, related_occupations(read_rows(related)))
     return jobs, skipped
 
 
@@ -162,10 +276,33 @@ def save(jobs: list[JobProfile], database_url: str) -> None:
         cur.executemany(
             UPSERT,
             [
-                (j.soc_code, j.title, j.description, j.profile.model_dump_json())
+                (
+                    j.soc_code,
+                    j.title,
+                    j.description,
+                    j.profile.model_dump_json(),
+                    j.tasks,
+                )
                 for j in jobs
             ],
         )
+
+
+def summary(jobs: list[JobProfile], skipped: int) -> str:
+    """One line saying how many jobs imported, and which optional data they lack."""
+    estimated = sum(bool(j.profile.work_values_estimated_from) for j in jobs)
+    missing = {
+        "work values": sum(j.profile.work_values is None for j in jobs),
+        "work context": sum(j.profile.work_context is None for j in jobs),
+        "skills": sum(j.profile.skills is None for j in jobs),
+        "tasks": sum(not j.tasks for j in jobs),
+    }
+    lacking = ", ".join(f"{n} without {what}" for what, n in missing.items())
+    return (
+        f"Imported {len(jobs)} occupations ({estimated} with estimated work "
+        f"values; {lacking}; "
+        f"{skipped} skipped: missing O*NET data)."
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -189,7 +326,15 @@ def main(argv: list[str] | None = None) -> int:
         args.source,
         MAIN_VERSION,
         "csv",
-        (OCCUPATIONS_FILE, INTERESTS_FILE, WORK_STYLES_FILE),
+        (
+            OCCUPATIONS_FILE,
+            INTERESTS_FILE,
+            WORK_STYLES_FILE,
+            WORK_CONTEXT_FILE,
+            *SKILLS_FILES,
+            TASKS_FILE,
+            RELATED_FILE,
+        ),
     )
     value_files = load_files(
         args.values_source, VALUES_VERSION, "text", (WORK_VALUES_FILE,)
@@ -199,13 +344,13 @@ def main(argv: list[str] | None = None) -> int:
         main_files[INTERESTS_FILE],
         main_files[WORK_STYLES_FILE],
         value_files[WORK_VALUES_FILE],
+        work_context=main_files[WORK_CONTEXT_FILE],
+        skills=[main_files[f] for f in SKILLS_FILES],
+        tasks=main_files[TASKS_FILE],
+        related=main_files[RELATED_FILE],
     )
     save(jobs, database_url)
-    no_values = sum(j.profile.work_values is None for j in jobs)
-    print(
-        f"Imported {len(jobs)} occupations ({no_values} without work values; "
-        f"{skipped} skipped: missing O*NET data)."
-    )
+    print(summary(jobs, skipped))
     return 0
 
 
