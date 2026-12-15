@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-VICE is a career path optimizer for undergraduates. Students answer assessment questions (Likert and open-ended), and every answer is mapped into one shared profile schema. Jobs (from O*NET) are described in the same schema and ranked by match. The LLM turns free text into structured scores and explains each match. The spec is src/CONTRACT.md, the profile schema is defined in [path], and the tests are in tests/.
+VICE is a career path optimizer for undergraduates. Students answer assessment questions (Likert and open-ended), and every answer is mapped into one shared profile schema. Jobs (from O*NET) are described in the same schema and ranked by match. The LLM turns free text into structured scores and explains each match. The spec is src/CONTRACT.md, the profile schema is defined in src/schema/profile.py, and the tests are in tests/.
 
 ## Stack (don't change it)
 * Frontend: React, one assessment step per construct.
@@ -12,7 +12,7 @@ VICE is a career path optimizer for undergraduates. Students answer assessment q
 ## Commands (from project root)
 * Run the app: uvicorn src.main:app --reload
 * Run the tests: pytest tests/ -v (start the server only for integration tests)
-* Import O*NET: [command]
+* Import O*NET: python -m scripts.import_onet (needs DATABASE_URL; --source DIR to use an unzipped copy)
 * Docker: docker compose up --build
 * Production tests: only with explicit approval; use API_URL; never modify or delete production data.
 
