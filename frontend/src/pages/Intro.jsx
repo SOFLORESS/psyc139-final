@@ -56,9 +56,11 @@ export default function Intro({ onStart }) {
     });
   }
 
-  // Move keyboard focus to the new panel's fig after the switch.
+  // Move focus to the new panel's fig after the switch. preventScroll
+  // keeps the page still; the fig shows focus only for keyboard users.
   useEffect(() => {
-    if (moved.current) current.current?.querySelector("button")?.focus();
+    if (moved.current)
+      current.current?.querySelector("button")?.focus({ preventScroll: true });
   }, [panel]);
 
   const cls = `intro-panel fade-in${leaving ? " fade-out" : ""}`;

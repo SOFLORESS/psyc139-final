@@ -654,9 +654,15 @@ button.fig:hover svg {
   transform: scale(1.1);
 }
 
-button.fig:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+/* No box around the fig. Keyboard focus shows as a larger fig with a
+   soft sangria glow instead. */
+button.fig:focus {
+  outline: none;
+}
+
+button.fig:focus-visible svg {
+  transform: scale(1.15);
+  filter: drop-shadow(0 0 0.35rem rgb(156 4 11 / 0.55));
 }
 
 @keyframes bounce {
