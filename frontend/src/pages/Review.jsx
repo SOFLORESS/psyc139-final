@@ -115,7 +115,7 @@ export default function Review({ draft, profile, options, onChange, onBack, onDo
   );
 }
 
-function Bars({ title, scores, top }) {
+export function Bars({ title, scores, top }) {
   let entries = Object.entries(scores);
   if (top) entries = entries.sort((a, b) => b[1] - a[1]).slice(0, top);
   return (
