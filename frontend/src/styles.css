@@ -747,9 +747,60 @@ input[type="range"] {
   align-items: center;
 }
 
-.intro-history {
+.intro-nav {
+  display: flex;
+  gap: 1rem;
   position: fixed;
   top: 1rem;
   right: 1.25rem;
   z-index: 1;
+}
+
+/* Examples */
+.example-summary {
+  font-style: italic;
+  font-size: 1.15rem;
+  margin: 1rem 0 0;
+}
+
+.example-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.5rem;
+}
+
+.example-ratings {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.example-ratings li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.example-ratings strong {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.example-open {
+  margin: 0;
+}
+
+.example-open div {
+  margin-bottom: 0.6rem;
+}
+
+.example-open dt {
+  font-weight: 700;
+  color: var(--drab);
+}
+
+.example-open dd {
+  margin: 0;
 }

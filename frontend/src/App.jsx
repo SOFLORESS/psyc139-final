@@ -8,6 +8,7 @@ import Intro from "./pages/Intro.jsx";
 import Review from "./pages/Review.jsx";
 import Results from "./pages/Results.jsx";
 import History from "./pages/History.jsx";
+import Examples from "./pages/Examples.jsx";
 import { newId, saveResult } from "./history.js";
 
 // Answers live only in this browser (localStorage) so a student can leave
@@ -34,8 +35,10 @@ export default function App() {
   const [profile, setProfile] = useState(saved.profile ?? null);
   const [page, setPage] = useState(saved.page ?? "intro");
   const [runId, setRunId] = useState(saved.runId ?? null);
-  // A past result opened from My results; it never changes the current run.
+  // A past result opened from My results, or an example student's profile;
+  // neither changes the current run.
   const [viewing, setViewing] = useState(null);
+  const [example, setExample] = useState(null);
   const [returnTo, setReturnTo] = useState("intro");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
@@ -105,15 +108,47 @@ export default function App() {
     }
   }
 
-  function openHistory() {
-    setReturnTo(page === "history" || page === "saved" ? returnTo : page);
+  function openSide(side) {
+    setReturnTo(SIDE_PAGES.includes(page) ? returnTo : page);
     setViewing(null);
-    setPage("history");
+    setExample(null);
+    setPage(side);
     window.scrollTo(0, 0);
   }
+  const openHistory = () => openSide("history");
+  const openExamples = () => openSide("examples");
 
   let body;
-  if (page === "history") {
+  if (page === "examples") {
+    body = (
+      <Examples
+        onSeeMatches={(ex) => {
+          setExample(ex);
+          setPage("example");
+          window.scrollTo(0, 0);
+        }}
+        onBack={() => {
+          setPage(returnTo);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  } else if (page === "example" && example) {
+    body = (
+      <>
+        <p className="hint">
+          {example.name}'s matches. {example.name} is a made-up example student.
+        </p>
+        <Results
+          key={example.id}
+          profile={example.profile}
+          warnings={[]}
+          onBack={openExamples}
+          backLabel="Back to examples"
+        />
+      </>
+    );
+  } else if (page === "history") {
     body = (
       <History
         onOpen={(entry) => {
@@ -231,6 +266,7 @@ export default function App() {
           window.scrollTo(0, 0);
         }}
         onHistory={openHistory}
+        onExamples={openExamples}
       />
     );
   }
@@ -246,6 +282,9 @@ export default function App() {
         </h1>
         <p className="tagline">Find careers that fit who you are</p>
         <div className="header-actions">
+          <button className="link" onClick={openExamples}>
+            Examples
+          </button>
           <button className="link" onClick={openHistory}>
             My results
           </button>
@@ -263,9 +302,12 @@ export default function App() {
   );
 }
 
-// My results pages are not restored on reload; go back to the run instead.
+// Pages beside the student's own run. They are not restored on reload;
+// the app goes back to the run instead.
+const SIDE_PAGES = ["history", "saved", "examples", "example"];
+
 function savedPage(page, returnTo) {
-  return page === "history" || page === "saved" ? returnTo : page;
+  return SIDE_PAGES.includes(page) ? returnTo : page;
 }
 
 function missingLikert(assessment, likert) {
