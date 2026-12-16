@@ -16,7 +16,9 @@
   --accent-soft: #f2e3df;
   --error: var(--sangria);
   --serif: "Playfair Display Variable", Georgia, serif;
-  font-family: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--serif);
+  /* Playfair defaults to old-style numbers; lining numbers read better in scores and pay. */
+  font-variant-numeric: lining-nums;
   color: var(--ink);
   background: var(--bg);
   line-height: 1.5;
