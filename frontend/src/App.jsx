@@ -3,6 +3,7 @@ import { buildProfile, getAssessment } from "./api.js";
 import LikertStep from "./steps/LikertStep.jsx";
 import OpenStep from "./steps/OpenStep.jsx";
 import SalaryStep from "./steps/SalaryStep.jsx";
+import Fig from "./components/Fig.jsx";
 import Intro from "./pages/Intro.jsx";
 import Review from "./pages/Review.jsx";
 import Results from "./pages/Results.jsx";
@@ -179,10 +180,15 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className="app fade-in">
       <header>
-        <h1>VICE</h1>
-        <p className="tagline">Find careers that fit who you are.</p>
+        <h1 className="brand">
+          VICE
+          <span className="brand-fig">
+            <Fig />
+          </span>
+        </h1>
+        <p className="tagline">Find careers that fit who you are</p>
         <button className="link" onClick={startOver}>
           Start over
         </button>
