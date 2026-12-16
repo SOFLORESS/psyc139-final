@@ -34,7 +34,7 @@ export function prefersReducedMotion() {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
-export default function Intro({ onStart }) {
+export default function Intro({ onStart, onHistory }) {
   const [panel, setPanel] = useState("title");
   const [leaving, setLeaving] = useState(false);
   const current = useRef(null);
@@ -67,6 +67,9 @@ export default function Intro({ onStart }) {
 
   return (
     <div className="intro">
+      <button className="link intro-history" onClick={onHistory}>
+        My results
+      </button>
       {panel === "title" ? (
         <section className={`${cls} intro-title`} ref={current} key="title">
           <h1 className="intro-vice">VICE</h1>

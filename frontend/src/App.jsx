@@ -7,6 +7,8 @@ import Fig from "./components/Fig.jsx";
 import Intro from "./pages/Intro.jsx";
 import Review from "./pages/Review.jsx";
 import Results from "./pages/Results.jsx";
+import History from "./pages/History.jsx";
+import { newId, saveResult } from "./history.js";
 
 // Answers live only in this browser (localStorage) so a student can leave
 // and come back. Nothing is stored on the server.
@@ -31,6 +33,10 @@ export default function App() {
   const [draft, setDraft] = useState(saved.draft ?? null);
   const [profile, setProfile] = useState(saved.profile ?? null);
   const [page, setPage] = useState(saved.page ?? "intro");
+  const [runId, setRunId] = useState(saved.runId ?? null);
+  // A past result opened from My results; it never changes the current run.
+  const [viewing, setViewing] = useState(null);
+  const [returnTo, setReturnTo] = useState("intro");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
 
@@ -41,9 +47,9 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(
       SAVED,
-      JSON.stringify({ answers, step, draft, profile, page }),
+      JSON.stringify({ answers, step, draft, profile, page: savedPage(page, returnTo), runId }),
     );
-  }, [answers, step, draft, profile, page]);
+  }, [answers, step, draft, profile, page, runId, returnTo]);
 
   // One step per construct, then the open prompts grouped by section, then pay.
   const steps = useMemo(() => {
@@ -66,6 +72,8 @@ export default function App() {
     setStep(0);
     setDraft(null);
     setProfile(null);
+    setRunId(null);
+    setViewing(null);
     setPage("intro");
     window.scrollTo(0, 0);
   }
@@ -87,6 +95,7 @@ export default function App() {
       });
       setDraft(result);
       setProfile(result.profile);
+      setRunId(newId());
       setPage("review");
       window.scrollTo(0, 0);
     } catch (e) {
@@ -96,8 +105,48 @@ export default function App() {
     }
   }
 
+  function openHistory() {
+    setReturnTo(page === "history" || page === "saved" ? returnTo : page);
+    setViewing(null);
+    setPage("history");
+    window.scrollTo(0, 0);
+  }
+
   let body;
-  if (loadError) {
+  if (page === "history") {
+    body = (
+      <History
+        onOpen={(entry) => {
+          setViewing(entry);
+          setPage("saved");
+          window.scrollTo(0, 0);
+        }}
+        onBack={() => {
+          setPage(returnTo);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  } else if (page === "saved" && viewing) {
+    body = (
+      <>
+        <p className="hint">
+          Saved result from{" "}
+          {new Date(viewing.savedAt).toLocaleString(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
+          .
+        </p>
+        <Results
+          profile={viewing.profile}
+          warnings={viewing.warnings ?? []}
+          onBack={openHistory}
+          backLabel="Back to My results"
+        />
+      </>
+    );
+  } else if (loadError) {
     body = <p className="error">Could not load the questions: {loadError}</p>;
   } else if (!assessment) {
     body = <p>Loading the assessment...</p>;
@@ -110,6 +159,12 @@ export default function App() {
         onChange={setProfile}
         onBack={() => setPage("assessment")}
         onDone={() => {
+          saveResult({
+            id: runId ?? newId(),
+            savedAt: new Date().toISOString(),
+            profile,
+            warnings: draft.warnings ?? [],
+          });
           setPage("results");
           window.scrollTo(0, 0);
         }}
@@ -175,6 +230,7 @@ export default function App() {
           setPage("assessment");
           window.scrollTo(0, 0);
         }}
+        onHistory={openHistory}
       />
     );
   }
@@ -189,9 +245,14 @@ export default function App() {
           </span>
         </h1>
         <p className="tagline">Find careers that fit who you are</p>
-        <button className="link" onClick={startOver}>
-          Start over
-        </button>
+        <div className="header-actions">
+          <button className="link" onClick={openHistory}>
+            My results
+          </button>
+          <button className="link" onClick={startOver}>
+            Start over
+          </button>
+        </div>
       </header>
       <main>{body}</main>
       <footer>
@@ -200,6 +261,11 @@ export default function App() {
       </footer>
     </div>
   );
+}
+
+// My results pages are not restored on reload; go back to the run instead.
+function savedPage(page, returnTo) {
+  return page === "history" || page === "saved" ? returnTo : page;
 }
 
 function missingLikert(assessment, likert) {
