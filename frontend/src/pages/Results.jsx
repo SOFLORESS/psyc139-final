@@ -28,7 +28,12 @@ const webSearch = (name) =>
 const careerOneStop = (title) =>
   `https://www.careeronestop.org/Toolkit/Training/find-professional-associations.aspx?keyword=${encodeURIComponent(title.split(",")[0])}`;
 
-export default function Results({ profile, warnings, onBack }) {
+export default function Results({
+  profile,
+  warnings,
+  onBack,
+  backLabel = "Change my profile",
+}) {
   const [view, setView] = useState("best"); // best | gems
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
@@ -53,7 +58,7 @@ export default function Results({ profile, warnings, onBack }) {
     <section>
       <h2>Your matches</h2>
       <div className="add">
-        <button onClick={onBack}>Change my profile</button>
+        <button onClick={onBack}>{backLabel}</button>
         <div className="tabs" role="tablist">
           <button
             role="tab"
