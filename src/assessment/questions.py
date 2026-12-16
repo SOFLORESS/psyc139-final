@@ -182,39 +182,39 @@ WORK_VALUE_ITEMS = _items(
     Construct.WORK_VALUES,
     "val",
     [
-        (V.ACHIEVEMENT, "you can use your abilities and skills"),  # ability utilization
+        (V.ACHIEVEMENT, "You can use your abilities and skills"),  # ability utilization
         (
             V.ACHIEVEMENT,
-            "you get a feeling of accomplishment from your work",
+            "You get a feeling of accomplishment from your work",
         ),  # achievement
-        (V.WORKING_CONDITIONS, "you are busy all the time"),  # activity
-        (V.WORKING_CONDITIONS, "you can work alone on tasks"),  # independence
-        (V.WORKING_CONDITIONS, "you do something different every day"),  # variety
+        (V.WORKING_CONDITIONS, "You are busy all the time"),  # activity
+        (V.WORKING_CONDITIONS, "You can work alone on tasks"),  # independence
+        (V.WORKING_CONDITIONS, "You do something different every day"),  # variety
         (
             V.WORKING_CONDITIONS,
-            "you are paid well compared with others",
+            "You are paid well compared with others",
         ),  # compensation
-        (V.WORKING_CONDITIONS, "the job is steady and secure"),  # security
+        (V.WORKING_CONDITIONS, "The job is steady and secure"),  # security
         (
             V.WORKING_CONDITIONS,
-            "the physical working conditions are good",
+            "The physical working conditions are good",
         ),  # working conditions
-        (V.RECOGNITION, "there are chances to be promoted"),  # advancement
-        (V.RECOGNITION, "you get credit for the work you do"),  # recognition
-        (V.RECOGNITION, "you can tell other people what to do"),  # authority
-        (V.RECOGNITION, "the job is respected by others"),  # social status
-        (V.RELATIONSHIPS, "your co-workers are easy to get along with"),  # co-workers
-        (V.RELATIONSHIPS, "you can do things for other people"),  # social service
+        (V.RECOGNITION, "There are chances to be promoted"),  # advancement
+        (V.RECOGNITION, "You get credit for the work you do"),  # recognition
+        (V.RECOGNITION, "You can tell other people what to do"),  # authority
+        (V.RECOGNITION, "The job is respected by others"),  # social status
+        (V.RELATIONSHIPS, "Your co-workers are easy to get along with"),  # co-workers
+        (V.RELATIONSHIPS, "You can do things for other people"),  # social service
         (
             V.RELATIONSHIPS,
-            "you never have to do anything you feel is wrong",
+            "You never have to do anything you feel is wrong",
         ),  # moral values
-        (V.SUPPORT, "the company treats its workers fairly"),  # company policies
-        (V.SUPPORT, "your supervisor backs you up"),  # supervision, human relations
-        (V.SUPPORT, "your supervisor trains you well"),  # supervision, technical
-        (V.INDEPENDENCE, "you can try out your own ideas"),  # creativity
-        (V.INDEPENDENCE, "you can make decisions on your own"),  # responsibility
-        (V.INDEPENDENCE, "you can plan your work with little supervision"),  # autonomy
+        (V.SUPPORT, "The company treats its workers fairly"),  # company policies
+        (V.SUPPORT, "Your supervisor backs you up"),  # supervision, human relations
+        (V.SUPPORT, "Your supervisor trains you well"),  # supervision, technical
+        (V.INDEPENDENCE, "You can try out your own ideas"),  # creativity
+        (V.INDEPENDENCE, "You can make decisions on your own"),  # responsibility
+        (V.INDEPENDENCE, "You can plan your work with little supervision"),  # autonomy
     ],
 )
 

@@ -61,7 +61,28 @@ header h1 {
   letter-spacing: 0.08em;
 }
 
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 800;
+  color: var(--puce);
+}
+
+.brand-fig {
+  display: inline-flex;
+  width: 1.4rem;
+  height: 1.75rem;
+}
+
+.brand-fig svg {
+  width: 100%;
+  height: 100%;
+}
+
 .tagline {
+  font-family: var(--serif);
+  font-style: italic;
   color: var(--muted);
   flex: 1;
 }
@@ -475,6 +496,7 @@ a.button {
 /* Intro */
 .intro-panel {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -489,8 +511,35 @@ a.button {
 
 .intro-letters {
   background: var(--panel);
-  justify-content: space-between;
-  gap: 2rem;
+  gap: clamp(1rem, 4vh, 2.25rem);
+  padding-block: clamp(1rem, 4vh, 2.5rem);
+}
+
+/* Fade between the intro panels and into the assessment. */
+.fade-in {
+  animation: fade-in 0.45s ease both;
+}
+
+.fade-out {
+  animation: fade-out 0.45s ease both;
+}
+
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .intro-vice {
@@ -513,7 +562,7 @@ a.button {
 }
 
 .intro-lead {
-  font-size: clamp(1.2rem, 3.2vw, 1.8rem);
+  font-size: clamp(1.1rem, min(3vw, 3.4vh), 1.6rem);
   font-style: italic;
   font-weight: 300;
   color: var(--muted);
@@ -528,7 +577,7 @@ a.button {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 1.25rem;
+  gap: clamp(0.5rem, 2.2vh, 1.1rem);
   text-align: left;
 }
 
@@ -539,7 +588,7 @@ a.button {
 }
 
 .vice-letter {
-  font-size: clamp(3rem, 10vw, 5.5rem);
+  font-size: clamp(2.25rem, min(8vw, 8.5vh), 4rem);
   font-weight: 800;
   line-height: 1;
   width: 1.2em;
@@ -554,7 +603,7 @@ a.button {
 }
 
 .vice-word strong {
-  font-size: 1.1rem;
+  font-size: 1rem;
   letter-spacing: 0.15em;
   text-transform: uppercase;
 }
@@ -605,9 +654,15 @@ button.fig:hover svg {
   transform: scale(1.1);
 }
 
-button.fig:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+/* No box around the fig. Keyboard focus shows as a larger fig with a
+   soft sangria glow instead. */
+button.fig:focus {
+  outline: none;
+}
+
+button.fig:focus-visible svg {
+  transform: scale(1.15);
+  filter: drop-shadow(0 0 0.35rem rgb(156 4 11 / 0.55));
 }
 
 @keyframes bounce {
@@ -621,6 +676,14 @@ button.fig:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fade-in {
+    animation: none;
+  }
+
+  .fade-out {
+    animation: none;
+  }
+
   button.fig {
     animation: none;
   }
