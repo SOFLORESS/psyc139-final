@@ -108,6 +108,8 @@ in production one service runs both. On Render, one web service is enough:
 Without `ANTHROPIC_API_KEY`, written answers are not scored (the student is
 told) and match explanations return 503.
 
+Screenshots of every page and the workflow diagrams are in [docs/](docs/README.md).
+
 ## Layout
 
 ```
