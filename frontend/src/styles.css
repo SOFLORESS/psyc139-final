@@ -563,29 +563,49 @@ a.button {
   color: var(--drab);
 }
 
-button.star {
+button.fig {
   border: none;
   background: none;
-  padding: 0.25rem;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
+  padding: 0.15rem;
+  width: 3.25rem;
+  height: 4rem;
+  border-radius: 0.75rem;
   cursor: pointer;
-  color: var(--accent);
+  vertical-align: middle;
   animation: bounce 1.4s ease-in-out infinite;
 }
 
-button.star svg {
+button.fig svg {
   width: 100%;
   height: 100%;
-  fill: currentColor;
+  transition: transform 0.15s ease;
 }
 
-button.star:hover {
-  color: var(--accent-dark);
+.fig-skin {
+  fill: var(--puce);
 }
 
-button.star:focus-visible {
+.fig-flesh {
+  fill: #efe4cf;
+}
+
+.fig-pulp {
+  fill: var(--sangria);
+}
+
+.fig-seeds {
+  fill: #d9b45a;
+}
+
+.fig-stem {
+  fill: var(--drab);
+}
+
+button.fig:hover svg {
+  transform: scale(1.1);
+}
+
+button.fig:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
@@ -601,7 +621,7 @@ button.star:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button.star {
+  button.fig {
     animation: none;
   }
 }
